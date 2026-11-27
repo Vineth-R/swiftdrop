@@ -53,41 +53,93 @@ postgres:
   enabled: true
   storage:
     size: 2Gi
+  resources:
+    requests:
+      cpu: 20m
+      memory: 128Mi
 
 rabbitmq:
   enabled: true
   storage:
     size: 1Gi
+  resources:
+    requests:
+      cpu: 20m
+      memory: 256Mi
 
 mailpit:
   enabled: true
+  resources:
+    requests:
+      cpu: 5m
+      memory: 16Mi
 
 services:
   identity:
     replicas: 1
+    resources:
+      requests:
+        cpu: 10m
+        memory: 40Mi
   pricing:
     replicas: 1
+    resources:
+      requests:
+        cpu: 10m
+        memory: 40Mi
   merchant:
     replicas: 1
+    resources:
+      requests:
+        cpu: 15m
+        memory: 48Mi
   realtime:
     replicas: 1
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
   notification-worker:
     replicas: 1
+    resources:
+      requests:
+        cpu: 10m
+        memory: 40Mi
   ai-assistant:
     replicas: 1
+    resources:
+      requests:
+        cpu: 10m
+        memory: 48Mi
     env:
       AI_ENABLED: "true"
       AI_PROVIDER: gemini
   webhook-worker:
     replicas: 1
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
   web:
     replicas: 1
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
   gateway:
     replicas: 1
+    resources:
+      requests:
+        cpu: 10m
+        memory: 24Mi
     service:
       type: ClusterIP
   parcel:
     replicas: 1
+    resources:
+      requests:
+        cpu: 15m
+        memory: 48Mi
     # Local PVC proof storage requires a single replica on a zonal PD.
     volumes:
       - name: proofs
