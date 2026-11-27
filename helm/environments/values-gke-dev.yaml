@@ -15,7 +15,7 @@ global:
   appEnv: staging
   logLevel: info
   image:
-    registry: us-central1-docker.pkg.dev/sharp-maker-516018-j7/swiftdrop
+    registry: us-central1-docker.pkg.dev/sharp-maker-516018-j7
     # Replaced by the release script/Argo CD commit with an immutable tag.
     tag: "gke-3ab4490"
     pullPolicy: IfNotPresent
@@ -160,6 +160,10 @@ networkPolicy:
   ingressSourceCIDRs: []
   egress:
     enabled: true
+    # GKE NodeLocal DNSCache address; the in-cluster kube-dns service is
+    # already allowed through the kube-system namespace rule.
+    dnsCIDRs:
+      - 169.254.20.10/32
     externalHTTPS:
       - ai-assistant
       - merchant

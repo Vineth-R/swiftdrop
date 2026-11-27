@@ -587,6 +587,8 @@ networkPolicy:
   # and explicit outbound HTTPS for components that integrate with the internet.
   egress:
     enabled: true
+    # Additional DNS endpoints (for example GKE NodeLocal DNSCache).
+    dnsCIDRs: []
     allowNamespaces:
       - istio-system
     # Components allowed TCP/443 to the internet. Keep this list minimal.

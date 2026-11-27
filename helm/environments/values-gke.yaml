@@ -21,7 +21,7 @@ global:
   appEnv: production
   logLevel: info
   image:
-    registry: us-central1-docker.pkg.dev/REPLACE_PROJECT/swiftdrop
+    registry: us-central1-docker.pkg.dev/REPLACE_PROJECT
     tag: "1.0.0"
     pullPolicy: IfNotPresent
   frontendBaseUrl: https://swiftdrop.example.com
