@@ -211,4 +211,4 @@ CI runs the checks in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml):
 
 ## Deliberate omissions
 
-The foundation does not include SMS notification delivery, SSE or persistent realtime replay, payments, production TLS, Kubernetes, Terraform, or application deployment automation. Webhook signing, delivery retries, merchant-owned parcel email notifications, and merchant asynchronous order synchronization are implemented.
+The foundation does not include SMS notification delivery, SSE or persistent realtime replay, payments, production TLS, Terraform, or cloud deployment automation. A verified local Kubernetes (k3d + Helm) deployment exists — see [kubernetes.md](kubernetes.md) — and a GKE overlay is statically validated but not deployed; see [kubernetes-gke.md](kubernetes-gke.md). Webhook signing, delivery retries, merchant-owned parcel email notifications, and merchant asynchronous order synchronization are implemented.

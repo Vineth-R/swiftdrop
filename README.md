@@ -256,6 +256,7 @@ details.
 | Storage       | Local filesystem (development), VersityGW S3-compatible (opt-in), Neon Object Storage (production)                |
 | Edge          | Nginx 1.27                                                                                                        |
 | Local runtime | Docker Compose v2                                                                                                 |
+| Kubernetes    | k3d 5.9 / Kubernetes 1.35 / Helm 4.3 (umbrella + library chart); GKE overlay statically validated                 |
 | CI/CD         | GitHub Actions, GHCR image publication, CodeQL, Gitleaks, Trivy, Syft                                             |
 | Observability | `log/slog`, request IDs, Prometheus `/metrics`                                                                    |
 
@@ -284,8 +285,14 @@ contracts/
 migrations/
   identity/ parcel/ pricing/ merchant/ notification/
 infra/
-  docker/                  Go and Next.js Dockerfiles
-  nginx/                   Gateway configuration
+  docker/                  Go, Next.js and migrations Dockerfiles
+  nginx/                   Compose gateway configuration
+  k3d/                     Declarative k3d cluster configuration
+  kubernetes/              Namespace with Pod Security labels
+helm/
+  swiftdrop/               Umbrella application chart
+  swiftdrop-library/       Shared workload/service library chart
+  environments/            Local, GKE and validation overlays
 docs/                      Architecture, API, database, operations and report sources
 tests/
   integration/             RabbitMQ, PostgreSQL and event-flow suites
@@ -293,7 +300,7 @@ tests/
   contracts/               Contract and route-inventory tests
   perf/                    k6 baseline scenarios
   scripts/                 CI helper tests
-scripts/                   Operational and release scripts
+scripts/                   Operational, release and Kubernetes helper scripts
 .github/workflows/         CI, deployment and security workflows
 ```
 
@@ -449,6 +456,42 @@ COMPOSE_PROJECT_NAME=swiftdrop-verify make down
 Choose different published ports in the second checkout's `.env` (for example
 `NGINX_PORT=8180`, `RABBITMQ_PORT=5772`, `RABBITMQ_MANAGEMENT_PORT=15673`,
 `MAILPIT_SMTP_PORT=1125`, `MAILPIT_UI_PORT=8125`).
+
+### Kubernetes (k3d) quick start
+
+The same application also runs on a local k3d cluster through Helm. Docker Compose
+remains the default development stack; Kubernetes is a second, verified target.
+
+```sh
+make k8s-prereq
+make k8s-cluster-create
+make k8s-images
+make k8s-secrets
+make k8s-deploy
+make k8s-seed
+make k8s-test
+```
+
+The gateway is exposed on <http://localhost:8080>. The Kubernetes deployment uses
+the namespace and release `swiftdrop`, the local registry
+`k3d-swiftdrop-registry.localhost:5001`, one replica per service (which fits the
+measured 3.8 GiB Docker VM), a Helm release with Deployment/StatefulSet/Job resources, restricted Pod Security, NetworkPolicies,
+and immutable, git-SHA image tags. Local certs and cloud-provider keys are never
+copied into the cluster; AI runs with the deterministic `mock` provider.
+
+| Command                                            | Purpose                                                          |
+| -------------------------------------------------- | ---------------------------------------------------------------- |
+| `make k8s-validate`                                | Gateway parity, Helm lint/template (local + GKE), kubeconform    |
+| `make k8s-dry-run`                                 | Server-side dry-run in a temporary namespace                     |
+| `make k8s-verify`                                  | Cluster, workload, networking and security acceptance checks     |
+| `make k8s-smoke`                                   | API and asynchronous email flow through the gateway              |
+| `make k8s-smoke-workflow`                          | Customer → dispatch → pickup/delivery workflow with photo proofs |
+| `make k8s-status` / `make k8s-resources`           | Status and measured CPU/memory                                   |
+| `CONFIRM_DELETE=swiftdrop make k8s-cluster-delete` | Remove the cluster and its data                                  |
+
+Full guide: [docs/kubernetes.md](docs/kubernetes.md). GKE overlay:
+[docs/kubernetes-gke.md](docs/kubernetes-gke.md). Verification evidence:
+[docs/kubernetes-verification.md](docs/kubernetes-verification.md).
 
 ## 10. Database migrations
 
@@ -965,6 +1008,9 @@ These are deliberate boundaries, not hidden gaps:
 | [`docs/API_Documentation_v1.1.md`](docs/API_Documentation_v1.1.md)                                 | Product API specification                              |
 | [`docs/Database_Design_Document_v1.1.md`](docs/Database_Design_Document_v1.1.md)                   | Logical database design and final migration addendum   |
 | [`docs/operations.md`](docs/operations.md)                                                         | Operational runbook                                    |
+| [`docs/kubernetes.md`](docs/kubernetes.md)                                                         | Local k3d deployment, operations and troubleshooting   |
+| [`docs/kubernetes-gke.md`](docs/kubernetes-gke.md)                                                 | GKE overlay, managed dependencies and cloud checklist  |
+| [`docs/kubernetes-verification.md`](docs/kubernetes-verification.md)                               | Kubernetes acceptance evidence and failure analysis    |
 | [`docs/neon-production.md`](docs/neon-production.md)                                               | Neon PostgreSQL, pool budgets and cutover              |
 | [`docs/data-retention.md`](docs/data-retention.md)                                                 | Retention policy and cleanup jobs                      |
 | [`docs/delivery-proof-storage.md`](docs/delivery-proof-storage.md)                                 | Proof storage and reconciliation                       |
