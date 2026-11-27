@@ -149,6 +149,12 @@ services:
     strategy:
       type: Recreate
 
+# Migrations are a release pre-sync step (scripts/gke/migrate.sh) because the
+# database is in-cluster: Argo CD's PostSync hook cannot run before the app is
+# healthy on a fresh schema.
+migrations:
+  enabled: false
+
 ingress:
   enabled: false
 
