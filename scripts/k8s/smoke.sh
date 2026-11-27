@@ -125,7 +125,8 @@ if [ "$status" = "200" ] && [ -n "$ai_reply" ]; then pass "AI assistant replied 
 
 section "realtime websocket"
 if command -v node >/dev/null 2>&1 && [ -n "$customer_token" ]; then
-    if SMOKE_WS_URL="ws://localhost:8080/ws?token=$customer_token" node -e '
+    WS_BASE=$(printf '%s' "$BASE_URL" | sed 's#^http#ws#')
+    if SMOKE_WS_URL="${WS_BASE}/ws?token=$customer_token" node -e '
         const url = process.env.SMOKE_WS_URL;
         const ws = new WebSocket(url);
         const timer = setTimeout(() => { console.error("timeout"); process.exit(1); }, 8000);
