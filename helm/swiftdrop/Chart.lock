@@ -1,0 +1,6 @@
+dependencies:
+- name: swiftdrop-library
+  repository: file://../swiftdrop-library
+  version: 0.1.0
+digest: sha256:0574ad1204ec5fe30661f10406a7ea6ccd018a9666f4cfe01873deaac8fe6d38
+generated: "2026-11-26T22:19:36.289602+05:30"

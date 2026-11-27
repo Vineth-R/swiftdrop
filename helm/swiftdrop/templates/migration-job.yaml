@@ -1,0 +1,96 @@
+{{- if .Values.migrations.enabled }}
+{{- $postgresName := printf "%s-postgres" (include "swiftdrop.fullname" .) }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "%s-migrate" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "migrations") | nindent 4 }}
+  annotations:
+    # Run after the release resources exist (PostgreSQL is part of the same
+    # release) and on every upgrade. before-hook-creation removes the previous
+    # completed Job, which is required because Job specs are immutable.
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "10"
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  backoffLimit: {{ .Values.migrations.backoffLimit }}
+  activeDeadlineSeconds: {{ .Values.migrations.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        {{- include "swiftdrop.selectorLabels" (dict "root" . "component" "migrations") | nindent 8 }}
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      {{- if not .Values.global.database.external }}
+      initContainers:
+        # Bounded wait for PostgreSQL. The Job backoff and deadline still apply,
+        # so a permanently unavailable database fails the release instead of
+        # waiting forever.
+        - name: wait-for-postgres
+          image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
+          command:
+            - sh
+            - -ec
+            - |
+              i=0
+              until pg_isready -q -h {{ $postgresName }} -p {{ .Values.postgres.port }} -U {{ .Values.global.database.user }} -d {{ .Values.global.database.name }}; do
+                i=$((i + 1))
+                if [ "$i" -ge 90 ]; then
+                  echo "postgres did not become ready in time" >&2
+                  exit 1
+                fi
+                sleep 2
+              done
+          env:
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "swiftdrop.secretName" . }}
+                  key: POSTGRES_PASSWORD
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+      {{- end }}
+      containers:
+        - name: migrate
+          image: {{ include "swiftdrop.image" (dict "root" . "repository" .Values.migrations.image.repository "tag" (.Values.migrations.image.tag | default .Values.global.image.tag) "external" false) }}
+          imagePullPolicy: {{ .Values.global.image.pullPolicy }}
+          args:
+            - up
+          env:
+            - name: APP_ENV
+              value: {{ .Values.global.appEnv | quote }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "swiftdrop.secretName" . }}
+                  key: DATABASE_URL
+          resources:
+            {{- toYaml .Values.migrations.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+{{- end }}

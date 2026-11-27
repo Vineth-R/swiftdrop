@@ -1,0 +1,111 @@
+{{- if .Values.networkPolicy.enabled }}
+# Default deny all ingress. Every allowed path is declared explicitly below.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-default-deny-ingress" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+# Kubelet probes and port-forward traffic originate from the node.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-node-probes" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        {{- range .Values.networkPolicy.probeCIDRs }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+---
+# The ingress controller may only reach the gateway.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-gateway" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "swiftdrop.selectorLabels" (dict "root" . "component" "gateway") | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressControllerNamespace }}
+        - podSelector:
+            matchLabels:
+              {{- include "swiftdrop.selectorLabels" (dict "root" . "component" "smoke-test") | nindent 14 }}
+        {{- range .Values.networkPolicy.ingressSourceCIDRs }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.services.gateway.port }}
+{{- range $target, $sources := .Values.networkPolicy.ingressRules }}
+{{- $targetEnabled := true }}
+{{- if hasKey $.Values.services $target }}
+{{- $targetEnabled = (index $.Values.services $target).enabled }}
+{{- else if eq $target "postgres" }}
+{{- $targetEnabled = $.Values.postgres.enabled }}
+{{- else if eq $target "rabbitmq" }}
+{{- $targetEnabled = $.Values.rabbitmq.enabled }}
+{{- else if eq $target "mailpit" }}
+{{- $targetEnabled = $.Values.mailpit.enabled }}
+{{- end }}
+{{- if and $sources $targetEnabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-%s" (include "swiftdrop.fullname" $) $target | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" $ "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "swiftdrop.selectorLabels" (dict "root" $ "component" $target) | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        {{- range $sources }}
+        - podSelector:
+            matchLabels:
+              {{- include "swiftdrop.selectorLabels" (dict "root" $ "component" .) | nindent 14 }}
+        {{- end }}
+      {{- if hasKey $.Values.services $target }}
+      ports:
+        - protocol: TCP
+          port: {{ (index $.Values.services $target).port }}
+      {{- else if eq $target "postgres" }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.postgres.port }}
+      {{- else if eq $target "rabbitmq" }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.rabbitmq.port }}
+      {{- else if eq $target "mailpit" }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.mailpit.smtpPort }}
+      {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,56 @@
+{{- if .Values.helmTest.enabled }}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ printf "%s-smoke" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.selectorLabels" (dict "root" . "component" "smoke-test") | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  activeDeadlineSeconds: {{ .Values.helmTest.timeoutSeconds }}
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 100
+    runAsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: smoke
+      image: "{{ .Values.helmTest.image.repository }}:{{ .Values.helmTest.image.tag }}"
+      imagePullPolicy: IfNotPresent
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop:
+            - ALL
+      command:
+        - sh
+        - -ec
+        - |
+          gateway="http://{{ printf "%s-gateway" (include "swiftdrop.fullname" .) }}:{{ .Values.services.gateway.port }}"
+          i=0
+          until curl -fsS --max-time 5 "$gateway/healthz" >/dev/null 2>&1; do
+            i=$((i + 1))
+            if [ "$i" -ge 45 ]; then
+              echo "gateway did not become reachable" >&2
+              exit 1
+            fi
+            sleep 2
+          done
+          curl -fsS "$gateway/healthz"
+          curl -fsS "$gateway/api/v1/zones" >/dev/null
+          echo "swiftdrop gateway smoke test passed"
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi
+{{- end }}

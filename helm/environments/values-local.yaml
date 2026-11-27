@@ -1,0 +1,73 @@
+# Local k3d overlay. Contains no secrets: the deployment script generates
+# helm/environments/values-local-secrets.yaml (gitignored) from .env.
+#
+#   helm upgrade --install swiftdrop helm/swiftdrop -n swiftdrop \
+#     -f helm/environments/values-local.yaml \
+#     -f helm/environments/values-local-secrets.yaml \
+#     --set global.image.tag=<tag>
+
+global:
+  appEnv: development
+  logLevel: info
+  image:
+    registry: k3d-swiftdrop-registry.localhost:5001
+    pullPolicy: IfNotPresent
+  frontendBaseUrl: http://localhost:8080
+  cookie:
+    secure: false
+    sameSite: lax
+  # k3d nodes live on the Docker bridge; the app gateway also sees pod traffic.
+  httpTrustedProxies: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+  storage:
+    provider: local
+    localDir: /home/app/proofs
+
+services:
+  ai-assistant:
+    # Deterministic local provider: no external API dependency or cost. Set
+    # AI_PROVIDER=gemini and supply GEMINI_API_KEY to exercise the real model.
+    env:
+      AI_ENABLED: "true"
+      AI_PROVIDER: mock
+  realtime:
+    env:
+      # Host or host:port only (the service rejects URLs here).
+      REALTIME_ALLOWED_ORIGINS: localhost:8080,127.0.0.1:8080
+  parcel:
+    replicas: 1
+
+postgres:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 750m
+      memory: 512Mi
+
+rabbitmq:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 750m
+      memory: 640Mi
+
+# One replica everywhere; this cluster must fit a 3.8 GiB Docker VM.
+autoscaling:
+  enabled: false
+podDisruptionBudget:
+  enabled: false
+
+ingress:
+  enabled: true
+  className: traefik
+  host: ""
+  annotations: {}
+
+networkPolicy:
+  enabled: true
+  probeCIDRs:
+    - 172.16.0.0/12
+  ingressControllerNamespace: kube-system

@@ -1,0 +1,52 @@
+{{- include "swiftdrop.validate" . -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-config" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "config") | nindent 4 }}
+data:
+  APP_ENV: {{ .Values.global.appEnv | quote }}
+  LOG_LEVEL: {{ .Values.global.logLevel | quote }}
+  COOKIE_NAME: {{ .Values.global.cookie.name | quote }}
+  COOKIE_SECURE: {{ .Values.global.cookie.secure | quote }}
+  COOKIE_SAMESITE: {{ .Values.global.cookie.sameSite | quote }}
+  HTTP_TRUSTED_PROXIES: {{ .Values.global.httpTrustedProxies | quote }}
+  FRONTEND_BASE_URL: {{ .Values.global.frontendBaseUrl | quote }}
+  SUPPORT_EMAIL: {{ .Values.global.supportEmail | quote }}
+  IDENTITY_BASE_URL: {{ include "swiftdrop.serviceUrl" (dict "root" . "component" "identity" "port" 8081) | quote }}
+  IDENTITY_TIMEOUT: {{ .Values.global.timeouts.identity | quote }}
+  PRICING_BASE_URL: {{ include "swiftdrop.serviceUrl" (dict "root" . "component" "pricing" "port" 8083) | quote }}
+  PRICING_TIMEOUT: {{ .Values.global.timeouts.pricing | quote }}
+  PARCEL_BASE_URL: {{ include "swiftdrop.serviceUrl" (dict "root" . "component" "parcel" "port" 8082) | quote }}
+  PARCEL_TIMEOUT: {{ .Values.global.timeouts.parcel | quote }}
+  MERCHANT_BASE_URL: {{ include "swiftdrop.serviceUrl" (dict "root" . "component" "merchant" "port" 8084) | quote }}
+  MERCHANT_TIMEOUT: {{ .Values.global.timeouts.merchant | quote }}
+  DB_MAX_IDLE_CONNS: {{ .Values.global.database.maxIdleConns | quote }}
+  DB_CONN_MAX_LIFETIME: {{ .Values.global.database.connMaxLifetime | quote }}
+  DB_CONN_MAX_IDLE_TIME: {{ .Values.global.database.connMaxIdleTime | quote }}
+  DB_CONNECT_TIMEOUT: {{ .Values.global.database.connectTimeout | quote }}
+  RABBITMQ_EXCHANGE: {{ .Values.global.rabbitmq.exchange | quote }}
+  RABBITMQ_PREFETCH: {{ .Values.global.rabbitmq.prefetch | quote }}
+  RABBITMQ_HANDLER_TIMEOUT: {{ .Values.global.rabbitmq.handlerTimeout | quote }}
+  RABBITMQ_MAX_RETRIES: {{ .Values.global.rabbitmq.maxRetries | quote }}
+  RABBITMQ_RETRY_DELAY: {{ .Values.global.rabbitmq.retryDelay | quote }}
+  RABBITMQ_RECONNECT_MIN: {{ .Values.global.rabbitmq.reconnectMin | quote }}
+  RABBITMQ_RECONNECT_MAX: {{ .Values.global.rabbitmq.reconnectMax | quote }}
+  SMTP_HOST: {{ include "swiftdrop.smtpHost" . | quote }}
+  SMTP_PORT: {{ .Values.global.smtp.port | quote }}
+  SMTP_USER: {{ .Values.global.smtp.user | quote }}
+  SMTP_FROM: {{ .Values.global.smtp.from | quote }}
+  SMTP_FROM_NAME: {{ .Values.global.smtp.fromName | quote }}
+  SMTP_REPLY_TO: {{ .Values.global.smtp.replyTo | quote }}
+  SMTP_SECURE: {{ .Values.global.smtp.secure | quote }}
+  STORAGE_PROVIDER: {{ .Values.global.storage.provider | quote }}
+  STORAGE_LOCAL_DIR: {{ .Values.global.storage.localDir | quote }}
+  PROOF_STORAGE_DIR: {{ .Values.global.storage.localDir | quote }}
+  STORAGE_BUCKET: {{ .Values.global.storage.bucket | quote }}
+  STORAGE_REGION: {{ .Values.global.storage.region | quote }}
+  STORAGE_ENDPOINT: {{ .Values.global.storage.endpoint | quote }}
+  STORAGE_USE_PATH_STYLE: {{ .Values.global.storage.usePathStyle | quote }}
+  PROOF_MAX_PER_PARCEL: {{ .Values.global.storage.maxPerParcel | quote }}
+  PROOF_MAX_SIZE_BYTES: {{ .Values.global.storage.maxSizeBytes | quote }}
+  PROOF_PRESIGNED_URL_TTL_SECONDS: {{ .Values.global.storage.presignedUrlTtlSeconds | quote }}

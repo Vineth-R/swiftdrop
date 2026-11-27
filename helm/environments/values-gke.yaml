@@ -1,0 +1,134 @@
+# Google Kubernetes Engine overlay (production shape).
+#
+# This overlay is statically validated only. Deploying it requires a GKE
+# cluster, an Artifact Registry repository, a Secret Manager-backed Secret and
+# billable Google Cloud resources. See docs/kubernetes-gke.md.
+#
+# Required overrides at deploy time:
+#   --set global.image.registry=REGION-docker.pkg.dev/PROJECT/swiftdrop
+#   --set global.image.tag=<immutable release tag>
+#   --set global.frontendBaseUrl=https://swiftdrop.example.com
+#   --set ingress.host=swiftdrop.example.com
+#   --set secrets.existingSecret=swiftdrop-secrets
+#
+# The existing Secret must contain: DATABASE_URL, RABBITMQ_URL,
+# JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, INTERNAL_TOKEN, SMTP_PASSWORD,
+# WEBHOOK_SECRET_KEY, WEBHOOK_SECRET_KEYS, GEMINI_API_KEY, STORAGE_ACCESS_KEY_ID,
+# STORAGE_SECRET_ACCESS_KEY (supplied by External Secrets Operator / Secret
+# Manager CSI driver, never committed).
+
+global:
+  appEnv: production
+  logLevel: info
+  image:
+    registry: us-central1-docker.pkg.dev/REPLACE_PROJECT/swiftdrop
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+  frontendBaseUrl: https://swiftdrop.example.com
+  cookie:
+    secure: true
+    sameSite: lax
+  # Google Front End ranges plus the VPC ranges that reach the gateway.
+  httpTrustedProxies: "10.0.0.0/8,130.211.0.0/22,35.191.0.0/16"
+  database:
+    sslMode: require
+    external: true
+  rabbitmq:
+    external: true
+  storage:
+    # Neon Object Storage is the production proof store today. Replace with a
+    # GCS adapter before relying on it on GKE; the provider is configurable.
+    provider: neon
+    endpoint: https://REPLACE_STORAGE_ENDPOINT
+    bucket: delivery-proofs
+    region: us-east-2
+    usePathStyle: false
+    className: ""
+  supportEmail: support@swiftdrop.example.com
+  smtp:
+    host: smtp.example.com
+    port: 587
+    user: REPLACE_SMTP_USER
+    from: no-reply@swiftdrop.example.com
+    fromName: SwiftDrop
+    secure: auto
+
+secrets:
+  create: false
+  existingSecret: swiftdrop-secrets
+
+postgres:
+  enabled: false
+rabbitmq:
+  enabled: false
+mailpit:
+  enabled: false
+
+services:
+  identity:
+    replicas: 2
+  pricing:
+    replicas: 2
+  realtime:
+    replicas: 2
+  notification-worker:
+    replicas: 2
+  webhook-worker:
+    replicas: 2
+  ai-assistant:
+    replicas: 2
+    env:
+      AI_PROVIDER: gemini
+  merchant:
+    replicas: 2
+  web:
+    replicas: 2
+  gateway:
+    replicas: 2
+    service:
+      type: NodePort
+  parcel:
+    # Object storage removes the RWO proof volume, so parcel is stateless.
+    replicas: 2
+    volumes: []
+    strategy:
+      type: RollingUpdate
+      rollingUpdate:
+        maxUnavailable: 0
+        maxSurge: 1
+
+ingress:
+  enabled: true
+  className: gce
+  host: swiftdrop.example.com
+  path: /
+  pathType: Prefix
+  annotations:
+    kubernetes.io/ingress.class: gce
+    kubernetes.io/ingress.global-static-ip-name: swiftdrop-ip
+    networking.gke.io/managed-certificates: swiftdrop-cert
+  tls: []
+
+networkPolicy:
+  enabled: true
+  # GKE node subnet range (10.128.0.0/9 is the default auto-mode subnet range;
+  # replace with the actual node subnet CIDR).
+  probeCIDRs:
+    - 10.128.0.0/9
+  ingressSourceCIDRs:
+    - 130.211.0.0/22
+    - 35.191.0.0/16
+  ingressControllerNamespace: kube-system
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+  targets:
+    - web
+    - identity
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1

@@ -156,6 +156,7 @@ regexTarget = "match"
 paths = [
   '''^apps/services/realtime/internal/config/config\.go$''',
   '''^\.env\.example$''',
+  '''^helm/swiftdrop/values\.yaml$''',
 ]
 regexes = [
   '''REALTIME_ASSIGNED_ROUTING_KEY''',

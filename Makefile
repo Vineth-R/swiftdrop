@@ -50,6 +50,8 @@ help:
 	@echo "  make coverage-merchant  enforce at least 60% merchant coverage with PostgreSQL tests"
 	@echo "  make email-preview  render every email to tmp/email-preview/index.html"
 	@echo "  make email-send-preview  send every email to Mailpit (http://localhost:8025)"
+	@echo ""
+	@echo "Kubernetes (k3d): run 'make help-k8s' (cluster, images, deploy, seed, test, cleanup)"
 
 project-name:
 	@config="$$($(COMPOSE) config 2>/dev/null)" || { \
@@ -356,3 +358,108 @@ check-routes:
 		exit 1; \
 	fi; \
 	BASE_URL="http://localhost:$$base" ./scripts/check-routes.sh
+
+# ==========================================
+# Kubernetes (k3d) local environment
+# ==========================================
+# The cluster, registry, images and release use the dedicated "swiftdrop"
+# names. Scripts refuse to run against any other kubectl context.
+
+K8S_CLUSTER ?= swiftdrop
+K8S_NAMESPACE ?= swiftdrop
+K8S_VALUES_VALIDATION ?= helm/environments/values-validation.yaml
+
+.PHONY: k8s-prereq k8s-cluster-create k8s-images k8s-secrets k8s-deploy k8s-upgrade k8s-seed k8s-status k8s-validate k8s-dry-run k8s-test k8s-verify k8s-smoke k8s-smoke-workflow k8s-stability k8s-resources k8s-logs k8s-cluster-delete
+
+help-k8s:
+	@echo "  make k8s-prereq        check local Kubernetes tooling"
+	@echo "  make k8s-cluster-create create/start the k3d cluster and registry"
+	@echo "  make k8s-images        build and push application images"
+	@echo "  make k8s-secrets       generate gitignored local secrets values from .env"
+	@echo "  make k8s-deploy        install/upgrade the Helm release"
+	@echo "  make k8s-upgrade       same as k8s-deploy (explicit upgrade path)"
+	@echo "  make k8s-seed          seed demo users, merchant and parcels"
+	@echo "  make k8s-validate      helm lint/template + schema/static validation"
+	@echo "  make k8s-dry-run       server-side dry-run against the cluster"
+	@echo "  make k8s-verify        automated acceptance checks"
+	@echo "  make k8s-smoke         end-to-end API/workflow smoke tests"
+	@echo "  make k8s-test          helm test + verify + smoke"
+	@echo "  make k8s-stability     run traffic and assert no failures/restarts (STABILITY_SECONDS=900)"
+	@echo "  make k8s-status        cluster and release status"
+	@echo "  make k8s-cluster-delete delete the cluster (CONFIRM_DELETE=swiftdrop)"
+
+k8s-prereq:
+	@missing=0; for cmd in docker k3d kubectl helm go node pnpm; do \
+		if ! command -v $$cmd >/dev/null 2>&1; then \
+			echo "missing: $$cmd" >&2; missing=1; \
+		fi; \
+	done; \
+	if [ "$$missing" -ne 0 ]; then echo "Install the missing tools, then retry." >&2; exit 1; fi; \
+	docker info >/dev/null 2>&1 || { echo "Docker is not running." >&2; exit 1; }; \
+	k3d version; helm version --short; kubectl version --client=true --output=yaml 2>/dev/null | sed -n 's/gitVersion: //p' | head -1; \
+	echo "prerequisites OK"
+
+k8s-cluster-create:
+	./scripts/k8s/cluster-create.sh
+
+k8s-images:
+	./scripts/k8s/images.sh all
+
+k8s-secrets:
+	./scripts/k8s/secrets.sh
+
+k8s-deploy:
+	./scripts/k8s/deploy.sh
+
+k8s-upgrade: k8s-deploy
+
+k8s-seed:
+	./scripts/k8s/seed.sh
+
+k8s-status:
+	./scripts/k8s/status.sh
+
+k8s-validate:
+	./scripts/k8s/check-gateway-parity.sh
+	helm dependency build helm/swiftdrop >/dev/null
+	helm lint helm/swiftdrop -f helm/environments/values-local.yaml -f $(K8S_VALUES_VALIDATION)
+	helm lint helm/swiftdrop -f helm/environments/values-gke.yaml
+	helm template swiftdrop helm/swiftdrop -n swiftdrop -f helm/environments/values-local.yaml -f $(K8S_VALUES_VALIDATION) >/dev/null
+	helm template swiftdrop helm/swiftdrop -n swiftdrop -f helm/environments/values-gke.yaml >/dev/null
+	@if command -v kubeconform >/dev/null 2>&1; then \
+		echo "validating rendered manifests with kubeconform"; \
+		helm template swiftdrop helm/swiftdrop -n swiftdrop -f helm/environments/values-local.yaml -f $(K8S_VALUES_VALIDATION) | kubeconform -strict -summary -kubernetes-version 1.35.0; \
+		helm template swiftdrop helm/swiftdrop -n swiftdrop -f helm/environments/values-gke.yaml | kubeconform -strict -summary -kubernetes-version 1.35.0; \
+	else \
+		echo "kubeconform not installed; skipping schema validation (brew install kubeconform)"; \
+	fi
+
+k8s-dry-run: k8s-validate
+	@kubectl create namespace swiftdrop-dryrun --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+	@helm template swiftdrop helm/swiftdrop -n swiftdrop-dryrun -f helm/environments/values-local.yaml -f $(K8S_VALUES_VALIDATION) | kubectl apply --dry-run=server -n swiftdrop-dryrun -f - >/dev/null
+	@kubectl delete namespace swiftdrop-dryrun --wait=false >/dev/null
+	@echo "server-side dry-run passed"
+
+k8s-verify:
+	./scripts/k8s/verify.sh
+
+k8s-smoke:
+	./scripts/k8s/smoke.sh
+
+k8s-test: k8s-verify k8s-smoke k8s-smoke-workflow
+	helm test swiftdrop -n $(K8S_NAMESPACE) --logs
+
+k8s-smoke-workflow:
+	./scripts/k8s/smoke-workflow.sh
+
+k8s-stability:
+	STABILITY_SECONDS=$(or $(STABILITY_SECONDS),900) ./scripts/k8s/stability.sh
+
+k8s-resources:
+	./scripts/k8s/resources.sh
+
+k8s-logs:
+	kubectl -n $(K8S_NAMESPACE) logs -l app.kubernetes.io/part-of=swiftdrop --all-containers --prefix --tail=100
+
+k8s-cluster-delete:
+	./scripts/k8s/cluster-delete.sh
