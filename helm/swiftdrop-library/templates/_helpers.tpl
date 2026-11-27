@@ -89,17 +89,25 @@ Usage: include "swiftdrop.serviceUrl" (dict "root" $ "component" "pricing" "port
 
 {{/*
 Image reference for a component, always from the configured registry and an
-immutable tag. Never falls back to a locally present Docker image.
+immutable reference. Never falls back to a locally present Docker image. A
+digest, when set, takes precedence over the tag so a third-party image cannot
+move underneath a running release.
 */}}
 {{- define "swiftdrop.image" -}}
 {{- $root := .root -}}
 {{- $global := $root.Values.global.image -}}
 {{- $repository := .repository -}}
-{{- if .external -}}
-{{- printf "%s:%s" $repository (toString .tag) -}}
-{{- else if $global.registry -}}
-{{- printf "%s/%s:%s" (trimSuffix "/" $global.registry) $repository (toString $global.tag) -}}
+{{- $reference := "" -}}
+{{- if .digest -}}
+{{- $reference = printf "@%s" (toString .digest) -}}
 {{- else -}}
-{{- printf "%s:%s" $repository (toString $global.tag) -}}
+{{- $reference = printf ":%s" (toString (.tag | default $global.tag)) -}}
+{{- end -}}
+{{- if .external -}}
+{{- printf "%s%s" $repository $reference -}}
+{{- else if $global.registry -}}
+{{- printf "%s/%s%s" (trimSuffix "/" $global.registry) $repository $reference -}}
+{{- else -}}
+{{- printf "%s%s" $repository $reference -}}
 {{- end -}}
 {{- end -}}

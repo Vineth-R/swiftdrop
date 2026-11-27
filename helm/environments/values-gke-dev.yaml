@@ -17,7 +17,7 @@ global:
   image:
     registry: us-central1-docker.pkg.dev/sharp-maker-516018-j7
     # Replaced by the release script/Argo CD commit with an immutable tag.
-    tag: "gke-cb19733-r3"
+    tag: "gke-8b7b92a"
     pullPolicy: IfNotPresent
   frontendBaseUrl: http://localhost:8080
   cookie:
@@ -51,6 +51,9 @@ externalSecrets:
 
 postgres:
   enabled: true
+  # Digest-pinned official image: a re-pushed tag cannot change a release.
+  image:
+    digest: sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
   storage:
     size: 2Gi
   resources:
@@ -60,6 +63,8 @@ postgres:
 
 rabbitmq:
   enabled: true
+  image:
+    digest: sha256:474713004388f78230bfc9ab8e941b22704f285da890d6c28cdbb7bd7f97fa3e
   storage:
     size: 1Gi
   resources:
@@ -69,6 +74,8 @@ rabbitmq:
 
 mailpit:
   enabled: true
+  image:
+    digest: sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68
   resources:
     requests:
       cpu: 5m
@@ -127,6 +134,8 @@ services:
         cpu: 20m
         memory: 64Mi
   gateway:
+    image:
+      digest: sha256:65e3e85dbaed8ba248841d9d58a899b6197106c23cb0ff1a132b7bfe0547e4c0
     replicas: 1
     resources:
       requests:

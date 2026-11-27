@@ -68,7 +68,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: postgres
-          image: "{{ .Values.postgres.image.repository }}:{{ .Values.postgres.image.tag }}"
+          image: {{ include "swiftdrop.image" (dict "root" . "repository" .Values.postgres.image.repository "tag" .Values.postgres.image.tag "digest" (.Values.postgres.image.digest | default "") "external" true) }}
           imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
           ports:
             - name: postgres

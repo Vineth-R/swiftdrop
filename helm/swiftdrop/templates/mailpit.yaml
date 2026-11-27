@@ -52,7 +52,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: mailpit
-          image: "{{ .Values.mailpit.image.repository }}:{{ .Values.mailpit.image.tag }}"
+          image: {{ include "swiftdrop.image" (dict "root" . "repository" .Values.mailpit.image.repository "tag" .Values.mailpit.image.tag "digest" (.Values.mailpit.image.digest | default "") "external" true) }}
           imagePullPolicy: {{ .Values.mailpit.image.pullPolicy }}
           ports:
             - name: smtp

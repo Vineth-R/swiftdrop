@@ -256,7 +256,7 @@ spec:
       {{- end }}
       containers:
         - name: {{ $name }}
-          image: {{ include "swiftdrop.image" (dict "root" $root "repository" $svc.image.repository "tag" ($svc.image.tag | default $root.Values.global.image.tag) "external" ($svc.image.external | default false)) }}
+          image: {{ include "swiftdrop.image" (dict "root" $root "repository" $svc.image.repository "tag" ($svc.image.tag | default $root.Values.global.image.tag) "digest" ($svc.image.digest | default "") "external" ($svc.image.external | default false)) }}
           imagePullPolicy: {{ $root.Values.global.image.pullPolicy }}
           ports:
             - name: http
