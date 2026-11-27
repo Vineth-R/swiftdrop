@@ -19,7 +19,7 @@ if [ -x "$istioctl_bin" ] && "$istioctl_bin" ztunnel-config workloads 2>/dev/nul
 else
     printf 'FAIL  Istio ambient HBONE workloads not found\n' >&2; failures=$((failures + 1))
 fi
-public=$(kubectl -n swiftdrop get services --no-headers | awk '$3=="LoadBalancer" || $3=="NodePort" {print $1}')
+public=$(kubectl -n swiftdrop get services --no-headers | awk '$2=="LoadBalancer" || $2=="NodePort" {print $1}')
 [ -z "$public" ] && printf 'PASS  no public application Service\n' || { printf 'FAIL  public Services: %s\n' "$public" >&2; failures=$((failures + 1)); }
 kubectl -n swiftdrop get pvc --no-headers | awk '$2!="Bound"{exit 1}' && printf 'PASS  all PVCs Bound\n' || { printf 'FAIL  unbound PVC\n' >&2; failures=$((failures + 1)); }
 

@@ -29,7 +29,7 @@ gcloud iam service-accounts list --project="$PROJECT_ID" --filter="email~swiftdr
 printf '\n== kubernetes ==\n'
 if kubectl config current-context >/dev/null 2>&1; then
     kubectl -n swiftdrop get pods,pvc,services,ingress --no-headers 2>/dev/null | head -30 || true
-    public=$(kubectl -n swiftdrop get services --no-headers 2>/dev/null | awk '$3=="LoadBalancer" || $3=="NodePort" {print $1}')
+    public=$(kubectl -n swiftdrop get services --no-headers 2>/dev/null | awk '$2=="LoadBalancer" || $2=="NodePort" {print $1}')
     [ -z "$public" ] || printf 'WARN public application services: %s\n' "$public" >&2
 fi
 
