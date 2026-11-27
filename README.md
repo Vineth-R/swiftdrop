@@ -927,11 +927,13 @@ what ran, what passed, and any environment limitation.
   reservations are retained indefinitely. See [`docs/data-retention.md`](docs/data-retention.md).
 - **Supply chain.** CI runs `govulncheck`, `pnpm audit`, Gitleaks, CodeQL, Trivy and
   Syft. Dependencies are updated manually; Dependabot is disabled.
-- **Known limitations.** No production TLS, Kubernetes, Terraform or shared
-  rate-limit/conversation state. SMS is not implemented. AI conversation state is
-  process-local. Dispatcher-initiated status writes are outside API v1.1. Local proof
-  storage requires a single Parcel replica or a shared volume. See
-  [Known limitations](#known-limitations).
+- **Known limitations.** No production TLS, Terraform or shared rate-limit/
+  conversation state. A local Kubernetes (k3d + Helm) deployment is implemented and
+  verified; the GKE development deployment is documented in
+  [`docs/kubernetes-gke.md`](docs/kubernetes-gke.md). SMS is not implemented. AI
+  conversation state is process-local. Dispatcher-initiated status writes are outside
+  API v1.1. Local proof storage requires a single Parcel replica or a shared volume.
+  See [Known limitations](#known-limitations).
 
 ## 19. Troubleshooting
 
@@ -982,8 +984,9 @@ member's primary ownership, not exclusive contribution.
 
 These are deliberate boundaries, not hidden gaps:
 
-- No production TLS termination, Kubernetes, Terraform or cloud deployment
-  automation. Compose is the supported local and CI runtime.
+- No production TLS termination, Terraform or production cloud deployment
+  automation. Compose is the default local and CI runtime. A verified local k3d Helm
+  deployment and a GKE development environment are documented separately.
 - No SMS delivery. SMS is a documented permanent failure for the notification worker.
 - Realtime has no SSE, persistence/replay or multi-replica fan-out; replicas sharing
   one queue each receive a subset of events.
