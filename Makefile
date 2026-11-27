@@ -471,12 +471,13 @@ k8s-cluster-delete:
 # Cloud mutations require the explicit authorization recorded in
 # docs/gke-migration/authorization-record.md.
 
-.PHONY: help-gke gke-preflight gke-plan gke-provision gke-network gke-identity gke-cluster gke-secrets gke-bootstrap gke-build gke-images gke-migrate gke-deploy gke-upgrade gke-status gke-logs gke-validate gke-test gke-audit gke-cost gke-cleanup-plan gke-cleanup
+.PHONY: help-gke gke-preflight gke-plan gke-apis gke-provision gke-network gke-identity gke-cluster gke-secrets gke-bootstrap gke-build gke-images gke-migrate gke-deploy gke-upgrade gke-status gke-logs gke-validate gke-test gke-stability gke-audit gke-cost gke-cleanup-plan gke-cleanup
 
 help-gke:
 	@echo "  make gke-preflight   read-only gcloud/project/cluster checks"
 	@echo "  make gke-plan        print the approved architecture, resources and cost envelope"
-	@echo "  make gke-provision   network, identities, Artifact Registry, cluster and Secret Manager"
+	@echo "  make gke-apis        enable the approved Google Cloud APIs"
+	@echo "  make gke-provision   APIs, network, identities, registry, cluster and Secret Manager"
 	@echo "  make gke-bootstrap   install/verify namespace, Istio ambient, ESO and Argo CD"
 	@echo "  make gke-build       build and push linux/amd64 images"
 	@echo "  make gke-migrate     run in-cluster migrations (pre-sync)"
@@ -485,6 +486,7 @@ help-gke:
 	@echo "  make gke-status      cluster, Argo CD, workloads, services"
 	@echo "  make gke-validate    render + lint the GKE overlay and run kubeconform"
 	@echo "  make gke-test        private-access functional verification"
+	@echo "  make gke-stability   15-minute GKE stability observation"
 	@echo "  make gke-audit       inventory resources and flag leftovers"
 	@echo "  make gke-cost        inventory + cost estimate"
 	@echo "  make gke-cleanup-plan print teardown boundaries"
@@ -505,6 +507,9 @@ gke-plan:
 	@echo "      GKE control-plane fee ~\$73/month is offset by the \$74.40 free-tier credit."
 	@echo "Budget: \$100/month with alerts every \$10."
 
+gke-apis:
+	./scripts/gke/enable-apis.sh
+
 gke-network:
 	./scripts/gke/provision-network.sh
 
@@ -517,7 +522,7 @@ gke-cluster:
 gke-secrets:
 	./scripts/gke/secrets.sh
 
-gke-provision: gke-network gke-identity gke-cluster gke-secrets
+gke-provision: gke-apis gke-network gke-identity gke-cluster gke-secrets
 	@echo "provisioning complete"
 
 gke-bootstrap:
@@ -557,6 +562,9 @@ gke-validate:
 
 gke-test:
 	./scripts/gke/verify.sh
+
+gke-stability:
+	./scripts/gke/stability.sh
 
 gke-audit:
 	./scripts/gke/audit.sh

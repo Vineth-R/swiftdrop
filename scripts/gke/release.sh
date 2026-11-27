@@ -10,9 +10,10 @@ tag=${IMAGE_TAG:-gke-$(git -C "$ROOT_DIR" rev-parse --short HEAD)}
 log "release tag ${tag}"
 IMAGE_TAG="$tag" "${ROOT_DIR}/scripts/gke/build-images.sh"
 
-# Migrations must run before the new application revision rolls out because the
-# database is part of this release.
-IMAGE_TAG="$tag" "${ROOT_DIR}/scripts/gke/migrate.sh"
+# On a newly provisioned cluster the PostgreSQL StatefulSet is created by Argo CD
+# only after the Application exists. Ensure the Application is applied before
+# waiting for the database; migrations then unblock the app readiness.
+kubectl apply -f "${ROOT_DIR}/infra/gke/argocd/application.yaml" >/dev/null
 
 python3 - "$ROOT_DIR/helm/environments/values-gke-dev.yaml" "$tag" <<'PY'
 import re,sys
@@ -27,6 +28,9 @@ git -C "$ROOT_DIR" commit -m "release(gke): deploy image ${tag}" >/dev/null
 git -C "$ROOT_DIR" push origin "$(git -C "$ROOT_DIR" branch --show-current)" >/dev/null
 
 kubectl -n argocd annotate application swiftdrop argocd.argoproj.io/refresh=hard --overwrite >/dev/null 2>&1 || true
+# Wait for PostgreSQL before running migrations; this also covers the first sync.
+kubectl -n "$K8S_NAMESPACE" rollout status statefulset/swiftdrop-postgres --timeout=600s
+IMAGE_TAG="$tag" "${ROOT_DIR}/scripts/gke/migrate.sh"
 i=0
 while [ "$i" -lt 120 ]; do
     state=$(kubectl -n argocd get application swiftdrop -o jsonpath='{.status.sync.status}/{.status.health.status}/{.status.operationState.phase}' 2>/dev/null || true)
