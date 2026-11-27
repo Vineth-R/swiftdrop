@@ -489,7 +489,18 @@ copied into the cluster; AI runs with the deterministic `mock` provider.
 | `make k8s-status` / `make k8s-resources`           | Status and measured CPU/memory                                   |
 | `CONFIRM_DELETE=swiftdrop make k8s-cluster-delete` | Remove the cluster and its data                                  |
 
-Full guide: [docs/kubernetes.md](docs/kubernetes.md). GKE deployment:
+GKE development deployment (single-zone Standard, Istio ambient, Argo CD,
+Secret Manager, private access):
+
+```sh
+make gke-preflight
+make gke-plan
+make gke-status
+make gke-test
+CONFIRM_DELETE=swiftdrop-gke make gke-cleanup-plan
+```
+
+Full local guide: [docs/kubernetes.md](docs/kubernetes.md). GKE deployment:
 [docs/kubernetes-gke.md](docs/kubernetes-gke.md). Verification evidence:
 [docs/kubernetes-verification.md](docs/kubernetes-verification.md).
 
