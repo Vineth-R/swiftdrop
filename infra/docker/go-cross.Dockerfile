@@ -6,7 +6,8 @@
 # the main go.Dockerfile image.
 FROM alpine:3.22
 
-RUN apk add --no-cache ca-certificates tzdata
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates tzdata
 
 COPY service /usr/local/bin/service
 

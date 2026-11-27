@@ -24,7 +24,8 @@ ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0
 
-RUN addgroup -S nextjs && adduser -S -G nextjs nextjs \
+RUN apk upgrade --no-cache \
+    && addgroup -S nextjs && adduser -S -G nextjs nextjs \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 COPY --from=build --chown=nextjs:nextjs /workspace/apps/web/.next/standalone ./
