@@ -11,7 +11,9 @@
 The cluster was stopped when Phase 2 began (server 0/1, registry exited). It was
 restarted without deleting volumes; PostgreSQL/RabbitMQ/proof data survived and
 the suites passed after the migration Job was recreated (the previous TTL had
-expired).
+expired). After the shared library chart gained optional digest support, the local
+suite was re-run unchanged: verify, smoke 21/21, workflow 19/19 and `helm test`
+Succeeded, so the chart change is backward compatible.
 
 ## GKE runtime
 
@@ -42,6 +44,8 @@ expired).
 - Public HTTPS/domain/load balancer (private access was chosen).
 - Cloud SQL/managed broker/object storage (out of scope).
 - Production HA/failover/backup restore.
+- `govulncheck` locally (the tool is not installed in this workspace); the CI
+  security job remains the gate for Go dependency vulnerabilities.
 
 ## Container image scanning
 
