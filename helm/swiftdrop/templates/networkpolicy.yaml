@@ -29,6 +29,40 @@ spec:
             cidr: {{ . }}
         {{- end }}
 ---
+# Ambient ztunnel forwards traffic to the destination on HBONE port 15008 and
+# the source ztunnel runs in istio-system. Kubernetes NetworkPolicy must allow
+# those paths. Intra-namespace isolation is still enforced: no other namespace
+# can reach the workloads.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-namespace-ingress" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-mesh-ingress" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-system
+---
 # The ingress controller may only reach the gateway.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
