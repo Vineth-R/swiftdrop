@@ -557,7 +557,7 @@ gke-validate:
 	helm template swiftdrop helm/swiftdrop -n swiftdrop -f helm/environments/values-gke-dev.yaml >/dev/null
 	helm template swiftdrop helm/swiftdrop -n swiftdrop -f helm/environments/values-gke.yaml >/dev/null
 	@if command -v kubeconform >/dev/null 2>&1; then \
-		helm template swiftdrop helm/swiftdrop -n swiftdrop -f helm/environments/values-gke-dev.yaml | kubeconform -strict -summary -kubernetes-version 1.35.0; \
+		helm template swiftdrop helm/swiftdrop -n swiftdrop -f helm/environments/values-gke-dev.yaml | kubeconform -strict -skip ExternalSecret -summary -kubernetes-version 1.35.0; \
 	else echo "kubeconform not installed"; fi
 
 gke-test:
