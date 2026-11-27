@@ -132,6 +132,16 @@ global:
       timeoutSeconds: 3
       failureThreshold: 3
 
+# External Secrets integration. When enabled, an ExternalSecret creates the
+# application Secret from Secret Manager (through a ClusterSecretStore managed by
+# the platform bootstrap). Used on GKE; disabled locally.
+externalSecrets:
+  enabled: false
+  secretStoreName: gcp-secret-manager
+  secretStoreKind: ClusterSecretStore
+  remoteSecretKey: swiftdrop-gke-env
+  refreshInterval: 1h
+
 # Runtime credentials. When create=false the chart uses existingSecret and does
 # not render any Secret. Keys expected in the existing Secret: DATABASE_URL,
 # RABBITMQ_URL, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, INTERNAL_TOKEN,
@@ -572,6 +582,15 @@ networkPolicy:
   ingressSourceCIDRs: []
   # Ingress controller namespace (Traefik on k3d, gke-managed on GKE).
   ingressControllerNamespace: kube-system
+  # Egress is denied by default in the application namespace. The rules below
+  # allow cluster DNS, same-namespace service traffic, the Istio control plane,
+  # and explicit outbound HTTPS for components that integrate with the internet.
+  egress:
+    enabled: true
+    allowNamespaces:
+      - istio-system
+    # Components allowed TCP/443 to the internet. Keep this list minimal.
+    externalHTTPS: []
   # Allowed east-west ingress. Egress is intentionally unrestricted for now
   # (external webhooks, SMTP, Gemini, DNS); egress policies are future hardening.
   ingressRules:

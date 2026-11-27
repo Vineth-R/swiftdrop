@@ -57,6 +57,106 @@ spec:
       ports:
         - protocol: TCP
           port: {{ .Values.services.gateway.port }}
+---
+{{- if .Values.networkPolicy.egress.enabled }}
+# Deny all egress; the rules below add back the required paths.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-default-deny-egress" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+---
+# Cluster DNS, the ingress controller/API server and kubelet probe replies all
+# live in the node/kube-system path. Keep this allowance explicit.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-node-egress" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+    - to:
+        {{- range .Values.networkPolicy.probeCIDRs }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+---
+# Same-namespace service traffic (Database, RabbitMQ, Mailpit, the gateway,
+# identity, pricing, parcel and merchant internal calls).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-namespace-egress" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector: {}
+---
+# Ambient mesh control-plane traffic (ztunnel/istiod).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-mesh-egress" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    {{- range .Values.networkPolicy.egress.allowNamespaces }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . }}
+    {{- end }}
+{{- range $component := .Values.networkPolicy.egress.externalHTTPS }}
+---
+# Outbound HTTPS for a component that calls an external API (Gemini, webhooks,
+# OAuth). NetworkPolicy cannot express FQDNs without an L7 firewall.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-egress-https-%s" (include "swiftdrop.fullname" $) $component | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" $ "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "swiftdrop.selectorLabels" (dict "root" $ "component" $component) | nindent 6 }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
+{{- end }}
+{{- end }}
 {{- range $target, $sources := .Values.networkPolicy.ingressRules }}
 {{- $targetEnabled := true }}
 {{- if hasKey $.Values.services $target }}
