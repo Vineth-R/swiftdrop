@@ -17,7 +17,7 @@ global:
   image:
     registry: us-central1-docker.pkg.dev/sharp-maker-516018-j7
     # Replaced by the release script/Argo CD commit with an immutable tag.
-    tag: "gke-3ab4490"
+    tag: "gke-cb19733-r3"
     pullPolicy: IfNotPresent
   frontendBaseUrl: http://localhost:8080
   cookie:
