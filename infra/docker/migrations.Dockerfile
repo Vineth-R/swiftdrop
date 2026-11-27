@@ -4,7 +4,7 @@
 # the older Alpine release from the upstream image, so OS packages in the
 # migration Job are patched. Migrations and the runner script are baked in so the
 # Job never depends on a host bind mount or a ConfigMap size limit.
-FROM migrate/migrate:v4.18.3 AS migrate
+FROM migrate/migrate:v4.20.1 AS migrate
 
 FROM alpine:3.22
 
