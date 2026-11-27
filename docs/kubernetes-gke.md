@@ -18,7 +18,7 @@ Detailed evidence: [`docs/gke-migration/`](gke-migration/).
 | Node                | 1 × `e2-standard-2` (2 vCPU/8 GiB), 50 GB pd-balanced                   |
 | Namespace / release | `swiftdrop` / `swiftdrop`                                               |
 | Registry            | `us-central1-docker.pkg.dev/sharp-maker-516018-j7/swiftdrop`            |
-| Image tag           | `gke-3ab4490` (then rebuilt with patched Alpine packages)               |
+| Image tag           | `gke-8b7b92a` (patched Alpine, zero first-party CVE findings)           |
 | Delivery            | Argo CD 3.6.3 application `swiftdrop`, automated sync/prune/self-heal   |
 | Mesh                | Istio ambient 1.31.3, `global.platform=gke`, HBONE + SPIFFE mTLS        |
 | Secrets             | Secret Manager `swiftdrop-gke-env` → ExternalSecret `swiftdrop-secrets` |
@@ -109,7 +109,14 @@ Service is public; the node's external IP is used only for image pulls.
 - **Migrations:** `scripts/gke/migrate.sh`; Argo CD's Helm hook is disabled in the
   GKE overlay because a PostSync hook deadlocks on a fresh in-cluster schema.
 - **Images:** `scripts/gke/build-images.sh` cross-compiles Go binaries for
-  linux/amd64 and builds web/migrations with buildx. Do not use `latest`.
+  linux/amd64 and builds web/migrations with buildx. Do not use `latest`. The
+  migration image compiles golang-migrate from source with the repository's Go
+  toolchain. First-party images are tagged with the git short SHA; PostgreSQL,
+  RabbitMQ, Mailpit and nginx are pinned by digest in the GKE overlay, so a
+  re-pushed upstream tag cannot change a release.
+- **Chart dependency:** `helm/swiftdrop/charts/swiftdrop-library-0.1.0.tgz` is
+  vendored in Git because Argo CD does not build chart dependencies. Refresh it
+  with `helm dependency build helm/swiftdrop` after changing the library chart.
 - **Argo CD:** target branch is `feature/gke-production-delivery`; after merging
   to `development`/`main`, update `infra/gke/argocd/application.yaml`.
 - **Rollback:** Git revert + Argo CD sync is the supported rollback. Helm

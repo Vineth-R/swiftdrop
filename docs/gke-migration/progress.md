@@ -15,7 +15,7 @@
 | Network             | `swiftdrop-vpc` / `swiftdrop-us-central1` `10.10.0.0/20`; pods `10.20.0.0/14`; services `10.24.0.0/20` |
 | Registry            | `us-central1-docker.pkg.dev/sharp-maker-516018-j7/swiftdrop`                                           |
 | Namespace / release | `swiftdrop` / `swiftdrop`                                                                              |
-| Image tag           | `gke-3ab4490`                                                                                          |
+| Image tag           | `gke-8b7b92a`                                                                                          |
 | Git                 | branch `feature/gke-production-delivery`, public GitHub repo                                           |
 | Access              | private `kubectl port-forward`; no public Service, load balancer, static IP, domain or TLS             |
 | Budget              | $100/month with 10 × $10 alerts (`45ff61f8-1cee-4957-a5fe-c0ff81ac0885`)                               |
@@ -49,8 +49,8 @@
 6. Installed Istio ambient, ESO, Argo CD; delivered the app via GitOps.
 7. Verified GKE: 21/21 smoke, 19/19 workflow, HBONE mTLS, egress allow/deny,
    pod/DB/broker recovery, persistence, Argo CD sync + Git revert delivery.
-8. Running a 15-minute stability observation, then resetting restart counters
-   and performing the final regression.
+8. 15-minute stability observation passed (91 iterations, zero failures,
+   restarts, OOMs, pressure or warning events).
 
 ## Pending
 

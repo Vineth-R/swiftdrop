@@ -12,7 +12,7 @@
 | VPC                              | `swiftdrop-vpc`                                                         | custom mode                              |
 | Subnet                           | `swiftdrop-us-central1` 10.10.0.0/20                                    | pods 10.20.0.0/14; services 10.24.0.0/20 |
 | Firewall                         | `gke-swiftdrop-gke-*-all`, `-vms`                                       | GKE-created; internal ranges only        |
-| Artifact Registry                | `swiftdrop` (Docker, us-central1)                                       | 10 images, tag `gke-3ab4490`             |
+| Artifact Registry                | `swiftdrop` (Docker, us-central1)                                       | 10 images, tag `gke-8b7b92a`             |
 | Secret Manager                   | `swiftdrop-gke-env`                                                     | 1 active version; ESO reads it           |
 | Service accounts                 | `swiftdrop-gke-node`, `swiftdrop-eso`                                   | least privilege                          |
 | IAM                              | AR reader + default node role; secret accessor + Workload Identity user | scoped                                   |

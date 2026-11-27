@@ -1,7 +1,7 @@
 # SwiftDrop Kubernetes Migration — Final Engineering State
 
-> Status: **local migration complete and verified; GKE overlay statically
-> validated only.** This file is the persistent state for resuming the work.
+> Status: **local migration complete and verified; GKE development deployment
+> deployed and verified in us-central1-a; production readiness not claimed.** This file is the persistent state for resuming the work.
 > Evidence: [kubernetes-verification.md](kubernetes-verification.md).
 > Runbook/architecture: [kubernetes.md](kubernetes.md).
 > GKE: [kubernetes-gke.md](kubernetes-gke.md).
@@ -168,7 +168,20 @@ docs/kubernetes-verification.md  acceptance evidence and failure analysis
 8. The diagnostic `parcel:debug` tag remains in the local registry (deletion is
    disabled); the release never references it.
 
-## 10. Resume / next actions
+## 10. GKE development deployment (Phase 2)
+
+- GKE Standard zonal `swiftdrop-gke`, us-central1-a, 1.35.8, one e2-standard-2.
+- In-cluster PostgreSQL/RabbitMQ/Mailpit, proof PVC, no Cloud SQL/managed broker.
+- Secret Manager + External Secrets, Istio ambient mTLS, Argo CD GitOps, private
+  port-forward, egress allow-list.
+- Verified: 21/21 smoke (real Gemini), 19/19 workflow, Argo CD sync + Git revert,
+  HBONE/SPIFFE, egress deny/allow, pod/DB/broker recovery, persistence, scaling.
+- Cost ~$58/month with a $100 budget and $10-step alerts; no LB/NAT/static IP.
+- Teardown: `CONFIRM_DELETE=swiftdrop-gke make gke-cleanup`; audit:
+  `make gke-audit`.
+- Full state: `docs/gke-migration/`.
+
+## 11. Resume / next actions
 
 If continuing:
 

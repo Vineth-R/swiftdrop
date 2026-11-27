@@ -31,7 +31,9 @@ expired).
 | Argo CD delivery    | debug-log commit rolled out and appeared in logs; revert commit restored `info`; Synced/Healthy                                                                                                                      |
 | Public exposure     | no LoadBalancer/NodePort application Service                                                                                                                                                                         |
 | Resource use        | node ~3.1 GiB / 8 GiB, ~0.9 core; app pods small; RabbitMQ ~150 MiB peak                                                                                                                                             |
-| 15-minute stability | **IN PROGRESS / record below**                                                                                                                                                                                       |
+| 15-minute stability | **PASSED**: 91 iterations, 0 failed requests, 0 restarts, 0 OOM, 0 pressure, 0 new warnings; node memory 3093→2757 MiB                                                                                               |
+| Final regression    | `make gke-test` after the final image rollout: verify 0 failures, smoke **21/21**, workflow **19/19**                                                                                                                |
+| Pod restarts        | 13 application/data pods Ready with **0 restarts**                                                                                                                                                                   |
 
 ## Not executed
 
@@ -43,9 +45,33 @@ expired).
 
 ## Container image scanning
 
-Artifact Analysis scanned the custom images. The first build reported HIGH OpenSSL
-CVEs from the Alpine runtime (`3.5.9-r0`, fixed in r1/r2). Runtime Dockerfiles were
-changed to `apk upgrade` (and the migration image rebuilt on current Alpine), then
-images are rebuilt and rescanned. Third-party images (PostgreSQL, RabbitMQ,
-Mailpit, nginx) are official pinned images and are not scanned by this project's
-Artifact Analysis repository.
+Artifact Analysis scans every first-party image pushed to Artifact Registry.
+
+| Tag           | identity         | web              | migrations   |
+| ------------- | ---------------- | ---------------- | ------------ |
+| `gke-3ab4490` | 8 HIGH (OpenSSL) | 6 HIGH (OpenSSL) | 126 findings |
+| `gke-8b7b92a` | **0**            | **0**            | **0**        |
+
+The runtime Dockerfiles run `apk upgrade` before copying the binary, so the Alpine
+OpenSSL/zlib fixes (`3.5.9-r2`, `zlib 1.4-r0`) are present. The migration image no
+longer copies the upstream `migrate` binary: golang-migrate v4.20.1 is compiled in
+the image with the repository's Go 1.27.4 toolchain, which removes the Go standard
+library findings inherited from the upstream build (41 HIGH/CRITICAL in the
+intermediate build, 0 in the final tag).
+
+Third-party images are pinned by digest in the GKE overlay and scanned locally
+with Trivy (HIGH/CRITICAL, all with published fixes except where noted):
+
+| Image (digest-pinned)                     | OS packages | Embedded Go binary | Note                                               |
+| ----------------------------------------- | ----------- | ------------------ | -------------------------------------------------- |
+| `rabbitmq:4.1-management-alpine`          | 0           | —                  | clean                                              |
+| `postgres:16-alpine`                      | 7 HIGH      | 26 (1 CRITICAL)    | Alpine libxml2 and `gosu`; upstream rebuild        |
+| `axllent/mailpit:v1.27`                   | 26 (2 CRIT) | 54 (1 CRIT)        | development mail sink; upgrade upstream            |
+| `nginxinc/nginx-unprivileged:1.27-alpine` | 68 (3 CRIT) | —                  | oldest base (Alpine 3.21); upgrade path documented |
+
+These are official images with fixes available in newer upstream releases. They
+are not built by this repository, so the fix is a controlled version bump (and a
+full re-test), not an application change. The dev environment has no public
+ingress and the gateway is reachable only through `kubectl port-forward`. The CI
+Trivy/SBOM gate remains the release control; production should mirror third-party
+images into Artifact Registry so they are continually scanned there too.

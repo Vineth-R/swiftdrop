@@ -423,7 +423,7 @@ Never claim tests passed unless they were actually run and passed. Report any ch
 
 A second, verified deployment target exists next to Docker Compose. Compose stays the default local stack; do not remove or rewrite it when changing Kubernetes.
 
-- Chart layout: umbrella `helm/swiftdrop` plus local library chart `helm/swiftdrop-library` (shared Deployment/Service/env/probe/label templates). Overlays live in `helm/environments/` (`values-local.yaml`, `values-gke.yaml`, `values-validation.yaml`). Chart dependencies are built with `helm dependency build`; `charts/*.tgz` is generated and gitignored.
+- Chart layout: umbrella `helm/swiftdrop` plus local library chart `helm/swiftdrop-library` (shared Deployment/Service/env/probe/label templates). Overlays live in `helm/environments/` (`values-local.yaml`, `values-gke-dev.yaml`, `values-gke.yaml`, `values-validation.yaml`). Chart dependencies are built with `helm dependency build`; the resulting `helm/swiftdrop/charts/swiftdrop-library-0.1.0.tgz` is committed because Argo CD does not build chart dependencies.
 - `helm/swiftdrop/values.yaml` holds defaults only and must never contain real secrets. Local credentials are generated into the gitignored `helm/environments/values-local-secrets.yaml` by `scripts/k8s/secrets.sh`; production uses `secrets.create=false` + `existingSecret` (Secret Manager/External Secrets). Never copy Gemini, storage or Google OAuth keys into the local cluster.
 - `helm/swiftdrop/files/nginx.conf` is the Kubernetes gateway contract. It must keep the same `location` blocks as `infra/nginx/default.conf`; `scripts/k8s/check-gateway-parity.sh` (run by `make k8s-validate`) fails on drift. Kubernetes-specific differences are limited to the unprivileged port 8080, fully-qualified Service upstreams, cluster DNS resolution and `real_ip` restoration.
 - Workload rules: Deployment for stateless services, StatefulSet for PostgreSQL/RabbitMQ, Job for migrations, ConfigMap for non-secret shared config, Secret or existing Secret for credentials, PVC only where state is genuinely local (proof uploads), NetworkPolicy default-deny ingress, no ServiceAccount token, numeric non-root users, `RuntimeDefault` seccomp, dropped capabilities. The namespace enforces the restricted Pod Security Standard; do not relax it to work around a permission error.
@@ -432,7 +432,7 @@ A second, verified deployment target exists next to Docker Compose. Compose stay
 - `parcel` is single-replica locally and on the GKE dev cluster because the proof PVC is ReadWriteOnce; use the `Recreate` strategy and mount the volume at `/home/app` (the local adapter creates and secures `proofs/` inside it). Object storage is required before scaling `parcel`.
 - Images: every reference uses the configured registry and an immutable tag (git short SHA). `latest` is rejected at render time. The local registry is `k3d-swiftdrop-registry.localhost:5001`; GKE uses Artifact Registry.
 - Automation lives in `scripts/k8s/` and Make targets `k8s-*`. Every cluster-mutating script verifies the context is exactly `k3d-swiftdrop` and refuses otherwise. Destructive cluster deletion requires `CONFIRM_DELETE=swiftdrop`.
-- Local-only files that must never be committed: `helm/environments/values-local-secrets.yaml`, `tmp/k8s-seed.env`, `helm/swiftdrop/charts/*.tgz`.
+- Local-only files that must never be committed: `helm/environments/values-local-secrets.yaml` and `tmp/k8s-seed.env`.
 - Local verification: `make k8s-validate`, `make k8s-dry-run`, `make k8s-test`. GKE: `make gke-preflight`, `gke-plan`, `gke-provision`, `gke-bootstrap`, `gke-deploy`, `gke-test`, `gke-status`, `gke-audit`, `gke-cleanup`. Re-run the relevant tests after any manifest, probe, networking or image change.
 - Architecture and runbook: `docs/kubernetes.md`. GKE: `docs/kubernetes-gke.md` and `docs/gke-migration/`. Evidence and the acceptance ledger: `docs/kubernetes-verification.md`, `docs/kubernetes-migration-progress.md` and `docs/gke-migration/acceptance-criteria.md`.
 
@@ -537,7 +537,7 @@ Before reporting a task complete:
 - Performance-sensitive changes run the relevant `tests/perf` k6 scenario and record the environment and results.
 - `docker compose config` passes for Compose changes.
 - Kubernetes changes pass `make k8s-validate` (gateway parity, Helm lint/template, kubeconform) and, with a running cluster, `make k8s-dry-run` and `make k8s-test`. Re-run the 15-minute stability check or an equivalent observation when resource limits, probes, consumers or dependencies change.
-- Never commit `helm/environments/values-local-secrets.yaml`, `tmp/k8s-seed.env`, `helm/swiftdrop/charts/*.tgz`, kubeconfigs, or cloud credentials.
+- Never commit `helm/environments/values-local-secrets.yaml`, `tmp/k8s-seed.env`, kubeconfigs, or cloud credentials. The vendored library chart is the one intentional exception.
 - Object storage changes run `make test-storage` when the local S3-compatible service is available, or report the gap.
 - `pnpm exec prettier --check` passes on changed documentation and frontend files.
 - API, event, migration, environment, and documentation changes are updated together.

@@ -62,9 +62,12 @@ Restricted Pod Security, non-root, dropped capabilities, RuntimeDefault seccomp,
 no service-account token, default-deny ingress/egress, ambient mTLS, Secret
 Manager, least-privilege node/ESO identities, no public application Service, and
 control-plane access restricted to the operator IP. OpenSSL HIGH CVEs were found
-in the first images; runtimes were patched with `apk upgrade` and images rebuilt.
-Residual low/medium risks (public node IP, single-node/no backup, IP-based egress,
-Argo CD admin secret, analyzer webhook overlap) are in `security-review.md`.
+in the first images; runtimes were patched with `apk upgrade`, golang-migrate is
+compiled with the repository's Go toolchain, and images rebuilt. The final tag
+`gke-8b7b92a` has **zero** Artifact Analysis findings in all ten first-party
+images, and third-party images are pinned by digest. Residual risks (public node
+IP, single-node/no backup, third-party base CVEs, IP-based egress, Argo CD admin
+secret, analyzer webhook overlap) are in `security-review.md`.
 
 ## Cost
 
@@ -85,6 +88,7 @@ kubeconfig is `~/.kube/swiftdrop-gke`. Teardown requires
 **PARTIALLY COMPLETED** in the production-readiness sense, **COMPLETE AND
 VERIFIED as a GKE development deployment**. Production items (Cloud SQL/managed
 broker, backups/HA, public TLS/domain, shared realtime/AI state) are explicitly
-not implemented. The final 15-minute stability result is recorded in
-`test-results.md`; the live environment is intended to remain available for
+not implemented. The 15-minute GKE stability window passed with 91 iterations, zero failed
+requests, zero restarts, zero OOMs, zero pressure and zero warning events; see
+`test-results.md`. The live environment is intended to remain available for
 about one month or until `make gke-cleanup` is run.
