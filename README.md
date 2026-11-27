@@ -245,20 +245,20 @@ details.
 
 ## 5. Technology stack
 
-| Layer         | Choice                                                                                                            |
-| ------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Frontend      | Next.js 16 App Router, React 19, TypeScript 6, Tailwind CSS v4, shadcn/ui (Radix), Lucide icons, `react-markdown` |
-| Monorepo      | Nx 24, pnpm 12.15.0, Vitest, Playwright                                                                           |
-| Backend       | Go 1.27.4, Gin v1.12.0, one root Go module                                                                        |
-| Data          | PostgreSQL 16, pgx, golang-migrate v4.18.3                                                                        |
-| Messaging     | RabbitMQ 4.1 management (`amqp091-go`)                                                                            |
-| AI            | Google Gemini through `google.golang.org/genai`                                                                   |
-| Storage       | Local filesystem (development), VersityGW S3-compatible (opt-in), Neon Object Storage (production)                |
-| Edge          | Nginx 1.27                                                                                                        |
-| Local runtime | Docker Compose v2                                                                                                 |
-| Kubernetes    | k3d 5.9 / Kubernetes 1.35 / Helm 4.3 (umbrella + library chart); GKE overlay statically validated                 |
-| CI/CD         | GitHub Actions, GHCR image publication, CodeQL, Gitleaks, Trivy, Syft                                             |
-| Observability | `log/slog`, request IDs, Prometheus `/metrics`                                                                    |
+| Layer         | Choice                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Frontend      | Next.js 16 App Router, React 19, TypeScript 6, Tailwind CSS v4, shadcn/ui (Radix), Lucide icons, `react-markdown`         |
+| Monorepo      | Nx 24, pnpm 12.15.0, Vitest, Playwright                                                                                   |
+| Backend       | Go 1.27.4, Gin v1.12.0, one root Go module                                                                                |
+| Data          | PostgreSQL 16, pgx, golang-migrate v4.18.3                                                                                |
+| Messaging     | RabbitMQ 4.1 management (`amqp091-go`)                                                                                    |
+| AI            | Google Gemini through `google.golang.org/genai`                                                                           |
+| Storage       | Local filesystem (development), VersityGW S3-compatible (opt-in), Neon Object Storage (production)                        |
+| Edge          | Nginx 1.27                                                                                                                |
+| Local runtime | Docker Compose v2                                                                                                         |
+| Kubernetes    | k3d 5.9 local + GKE Standard dev (us-central1-a); Helm, Istio ambient, Argo CD, Secret Manager; production overlay static |
+| CI/CD         | GitHub Actions, GHCR image publication, CodeQL, Gitleaks, Trivy, Syft                                                     |
+| Observability | `log/slog`, request IDs, Prometheus `/metrics`                                                                            |
 
 ## 6. Repository structure
 
@@ -489,7 +489,7 @@ copied into the cluster; AI runs with the deterministic `mock` provider.
 | `make k8s-status` / `make k8s-resources`           | Status and measured CPU/memory                                   |
 | `CONFIRM_DELETE=swiftdrop make k8s-cluster-delete` | Remove the cluster and its data                                  |
 
-Full guide: [docs/kubernetes.md](docs/kubernetes.md). GKE overlay:
+Full guide: [docs/kubernetes.md](docs/kubernetes.md). GKE deployment:
 [docs/kubernetes-gke.md](docs/kubernetes-gke.md). Verification evidence:
 [docs/kubernetes-verification.md](docs/kubernetes-verification.md).
 
@@ -1003,38 +1003,38 @@ These are deliberate boundaries, not hidden gaps:
 
 ## Further documentation
 
-| Document                                                                                           | Purpose                                                |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| [`AGENTS.md`](AGENTS.md)                                                                           | Repository rules for human and AI contributors         |
-| [`DESIGN.md`](DESIGN.md)                                                                           | Frontend design contract; read before changing screens |
-| [`docs/architecture.md`](docs/architecture.md)                                                     | Service boundaries, routing, messaging, readiness      |
-| [`docs/API_Documentation_v1.1.md`](docs/API_Documentation_v1.1.md)                                 | Product API specification                              |
-| [`docs/Database_Design_Document_v1.1.md`](docs/Database_Design_Document_v1.1.md)                   | Logical database design and final migration addendum   |
-| [`docs/operations.md`](docs/operations.md)                                                         | Operational runbook                                    |
-| [`docs/kubernetes.md`](docs/kubernetes.md)                                                         | Local k3d deployment, operations and troubleshooting   |
-| [`docs/kubernetes-gke.md`](docs/kubernetes-gke.md)                                                 | GKE overlay, managed dependencies and cloud checklist  |
-| [`docs/kubernetes-verification.md`](docs/kubernetes-verification.md)                               | Kubernetes acceptance evidence and failure analysis    |
-| [`docs/neon-production.md`](docs/neon-production.md)                                               | Neon PostgreSQL, pool budgets and cutover              |
-| [`docs/data-retention.md`](docs/data-retention.md)                                                 | Retention policy and cleanup jobs                      |
-| [`docs/delivery-proof-storage.md`](docs/delivery-proof-storage.md)                                 | Proof storage and reconciliation                       |
-| [`docs/security-scanning.md`](docs/security-scanning.md)                                           | Scanners, thresholds and exceptions                    |
-| [`docs/email.md`](docs/email.md)                                                                   | Branded email, templates and previews                  |
-| [`docs/merchant-integration.md`](docs/merchant-integration.md)                                     | Merchant order and integration flows                   |
-| [`docs/merchant-internal-api.md`](docs/merchant-internal-api.md)                                   | Merchant internal API                                  |
-| [`docs/identity-internal-api.md`](docs/identity-internal-api.md)                                   | Identity internal API                                  |
-| [`docs/webhook-worker.md`](docs/webhook-worker.md)                                                 | Webhook worker flow                                    |
-| [`docs/realtime-verify.md`](docs/realtime-verify.md)                                               | WebSocket verification                                 |
-| [`docs/phase-2-security-reliability.md`](docs/phase-2-security-reliability.md)                     | Phase 2 hardening record                               |
-| [`docs/phase-3-testing-documentation-qa.md`](docs/phase-3-testing-documentation-qa.md)             | Phase 3 QA record                                      |
-| [`docs/phase-4-completion-report.md`](docs/phase-4-completion-report.md)                           | Phase 4 completion record                              |
-| [`docs/implementation/FINAL_ACCEPTANCE_REPORT.md`](docs/implementation/FINAL_ACCEPTANCE_REPORT.md) | Final acceptance evidence                              |
-| [`docs/implementation/FINAL_TEST_REPORT.md`](docs/implementation/FINAL_TEST_REPORT.md)             | Final test evidence                                    |
-| [`docs/implementation/SECURITY_REVIEW.md`](docs/implementation/SECURITY_REVIEW.md)                 | Security review                                        |
-| [`docs/report`](docs/report)                                                                       | Academic report sources and editable diagrams          |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md)                                                               | Branch, pull request and review workflow               |
-| [`contracts/events/README.md`](contracts/events/README.md)                                         | Event naming, envelope and failure rules               |
-| [`contracts/openapi/README.md`](contracts/openapi/README.md)                                       | HTTP contracts and error behavior                      |
-| [`contracts/routes/README.md`](contracts/routes/README.md)                                         | Route inventory regeneration                           |
-| [`migrations/README.md`](migrations/README.md)                                                     | Migration conventions and commands                     |
-| [`infra/nginx/README.md`](infra/nginx/README.md)                                                   | Local edge routing                                     |
-| [`tests/integration/README.md`](tests/integration/README.md)                                       | Integration test setup                                 |
+| Document                                                                                           | Purpose                                                    |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| [`AGENTS.md`](AGENTS.md)                                                                           | Repository rules for human and AI contributors             |
+| [`DESIGN.md`](DESIGN.md)                                                                           | Frontend design contract; read before changing screens     |
+| [`docs/architecture.md`](docs/architecture.md)                                                     | Service boundaries, routing, messaging, readiness          |
+| [`docs/API_Documentation_v1.1.md`](docs/API_Documentation_v1.1.md)                                 | Product API specification                                  |
+| [`docs/Database_Design_Document_v1.1.md`](docs/Database_Design_Document_v1.1.md)                   | Logical database design and final migration addendum       |
+| [`docs/operations.md`](docs/operations.md)                                                         | Operational runbook                                        |
+| [`docs/kubernetes.md`](docs/kubernetes.md)                                                         | Local k3d deployment, operations and troubleshooting       |
+| [`docs/kubernetes-gke.md`](docs/kubernetes-gke.md)                                                 | GKE development deployment, operations and production path |
+| [`docs/kubernetes-verification.md`](docs/kubernetes-verification.md)                               | Kubernetes acceptance evidence and failure analysis        |
+| [`docs/neon-production.md`](docs/neon-production.md)                                               | Neon PostgreSQL, pool budgets and cutover                  |
+| [`docs/data-retention.md`](docs/data-retention.md)                                                 | Retention policy and cleanup jobs                          |
+| [`docs/delivery-proof-storage.md`](docs/delivery-proof-storage.md)                                 | Proof storage and reconciliation                           |
+| [`docs/security-scanning.md`](docs/security-scanning.md)                                           | Scanners, thresholds and exceptions                        |
+| [`docs/email.md`](docs/email.md)                                                                   | Branded email, templates and previews                      |
+| [`docs/merchant-integration.md`](docs/merchant-integration.md)                                     | Merchant order and integration flows                       |
+| [`docs/merchant-internal-api.md`](docs/merchant-internal-api.md)                                   | Merchant internal API                                      |
+| [`docs/identity-internal-api.md`](docs/identity-internal-api.md)                                   | Identity internal API                                      |
+| [`docs/webhook-worker.md`](docs/webhook-worker.md)                                                 | Webhook worker flow                                        |
+| [`docs/realtime-verify.md`](docs/realtime-verify.md)                                               | WebSocket verification                                     |
+| [`docs/phase-2-security-reliability.md`](docs/phase-2-security-reliability.md)                     | Phase 2 hardening record                                   |
+| [`docs/phase-3-testing-documentation-qa.md`](docs/phase-3-testing-documentation-qa.md)             | Phase 3 QA record                                          |
+| [`docs/phase-4-completion-report.md`](docs/phase-4-completion-report.md)                           | Phase 4 completion record                                  |
+| [`docs/implementation/FINAL_ACCEPTANCE_REPORT.md`](docs/implementation/FINAL_ACCEPTANCE_REPORT.md) | Final acceptance evidence                                  |
+| [`docs/implementation/FINAL_TEST_REPORT.md`](docs/implementation/FINAL_TEST_REPORT.md)             | Final test evidence                                        |
+| [`docs/implementation/SECURITY_REVIEW.md`](docs/implementation/SECURITY_REVIEW.md)                 | Security review                                            |
+| [`docs/report`](docs/report)                                                                       | Academic report sources and editable diagrams              |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md)                                                               | Branch, pull request and review workflow                   |
+| [`contracts/events/README.md`](contracts/events/README.md)                                         | Event naming, envelope and failure rules                   |
+| [`contracts/openapi/README.md`](contracts/openapi/README.md)                                       | HTTP contracts and error behavior                          |
+| [`contracts/routes/README.md`](contracts/routes/README.md)                                         | Route inventory regeneration                               |
+| [`migrations/README.md`](migrations/README.md)                                                     | Migration conventions and commands                         |
+| [`infra/nginx/README.md`](infra/nginx/README.md)                                                   | Local edge routing                                         |
+| [`tests/integration/README.md`](tests/integration/README.md)                                       | Integration test setup                                     |

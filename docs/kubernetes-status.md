@@ -3,7 +3,7 @@
 **Last updated:** 2026-11-28
 
 Kubernetes is no longer deferred. The repository contains a verified local k3d
-deployment and a GKE development deployment path.
+deployment and a deployed GKE development environment.
 
 ## Implemented
 
@@ -25,13 +25,13 @@ deployment and a GKE development deployment path.
 
 ## GKE
 
-The GKE development deployment is tracked in
-[kubernetes-gke.md](kubernetes-gke.md) and the Phase 2 engineering state under
-`docs/gke-migration/`. It uses a single-zone GKE Standard node, in-cluster
+The GKE development deployment is live in `us-central1-a` (project
+`sharp-maker-516018-j7`): a single-zone GKE Standard node, in-cluster
 PostgreSQL/RabbitMQ/Mailpit, Secret Manager + External Secrets, Istio ambient
-mTLS, Argo CD and private port-forward access. Do not describe it as fully
-production-ready: managed data services, TLS/public ingress, HA and backups are
-future work.
+mTLS, Argo CD and private port-forward access. See
+[kubernetes-gke.md](kubernetes-gke.md) and `docs/gke-migration/`. Do not describe
+it as fully production-ready: managed data services, TLS/public ingress, HA and
+backups are future work, and the environment can be torn down on request.
 
 ## Historical reports
 
