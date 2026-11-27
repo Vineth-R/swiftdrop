@@ -587,6 +587,12 @@ networkPolicy:
   # and explicit outbound HTTPS for components that integrate with the internet.
   egress:
     enabled: true
+    # Internal ranges (pod, service and node networks) are always reachable;
+    # ingress policies still decide who may connect to a pod.
+    internalCIDRs:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+      - 192.168.0.0/16
     # Additional DNS endpoints (for example GKE NodeLocal DNSCache).
     dnsCIDRs: []
     allowNamespaces:

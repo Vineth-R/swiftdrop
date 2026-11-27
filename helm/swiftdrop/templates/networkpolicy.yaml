@@ -93,6 +93,11 @@ spec:
         - ipBlock:
             cidr: {{ . }}
         {{- end }}
+    {{- range .Values.networkPolicy.egress.internalCIDRs }}
+    - to:
+        - ipBlock:
+            cidr: {{ . }}
+    {{- end }}
     {{- range .Values.networkPolicy.egress.dnsCIDRs }}
     - to:
         - ipBlock:
