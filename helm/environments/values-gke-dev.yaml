@@ -13,7 +13,7 @@ global:
   # staging keeps production fail-closed validation for secrets while allowing
   # the HTTP port-forward access used by this development deployment.
   appEnv: staging
-  logLevel: debug
+  logLevel: info
   image:
     registry: us-central1-docker.pkg.dev/sharp-maker-516018-j7
     # Replaced by the release script/Argo CD commit with an immutable tag.
