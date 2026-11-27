@@ -157,6 +157,8 @@ networkPolicy:
   # The node subnet used by kubelet probes.
   probeCIDRs:
     - 10.10.0.0/20
+    # Istio ambient rewrites kubelet probe traffic to this link-local source.
+    - 169.254.7.127/32
   ingressSourceCIDRs: []
   egress:
     enabled: true
