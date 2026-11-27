@@ -1,0 +1,120 @@
+# GKE development overlay.
+#
+# Purpose: a production-shaped but cost-minimal development deployment in
+# us-central1-a on one zonal GKE Standard node. Data services, Mailpit and proof
+# storage are in-cluster (no Cloud SQL, no managed broker, no object storage).
+# Access is private through kubectl port-forward; no load balancer, public
+# ingress, domain or TLS is provisioned.
+#
+# Secrets are pulled from Secret Manager by External Secrets into the
+# `swiftdrop-secrets` Kubernetes Secret. Never put secret values in Git.
+
+global:
+  # staging keeps production fail-closed validation for secrets while allowing
+  # the HTTP port-forward access used by this development deployment.
+  appEnv: staging
+  logLevel: info
+  image:
+    registry: us-central1-docker.pkg.dev/sharp-maker-516018-j7/swiftdrop
+    # Replaced by the release script/Argo CD commit with an immutable tag.
+    tag: "bootstrap"
+    pullPolicy: IfNotPresent
+  frontendBaseUrl: http://localhost:8080
+  cookie:
+    secure: false
+    sameSite: lax
+  # Pod, service and node ranges in the dedicated VPC.
+  httpTrustedProxies: "10.0.0.0/8"
+  database:
+    sslMode: disable
+    external: false
+  rabbitmq:
+    external: false
+  storage:
+    provider: local
+    localDir: /home/app/proofs
+  smtp:
+    host: ""
+    port: 1025
+  supportEmail: ""
+
+secrets:
+  create: false
+  existingSecret: swiftdrop-secrets
+
+externalSecrets:
+  enabled: true
+  secretStoreName: gcp-secret-manager
+  secretStoreKind: ClusterSecretStore
+  remoteSecretKey: swiftdrop-gke-env
+  refreshInterval: 1h
+
+postgres:
+  enabled: true
+  storage:
+    size: 2Gi
+
+rabbitmq:
+  enabled: true
+  storage:
+    size: 1Gi
+
+mailpit:
+  enabled: true
+
+services:
+  identity:
+    replicas: 1
+  pricing:
+    replicas: 1
+  merchant:
+    replicas: 1
+  realtime:
+    replicas: 1
+  notification-worker:
+    replicas: 1
+  ai-assistant:
+    replicas: 1
+    env:
+      AI_ENABLED: "true"
+      AI_PROVIDER: gemini
+  webhook-worker:
+    replicas: 1
+  web:
+    replicas: 1
+  gateway:
+    replicas: 1
+    service:
+      type: ClusterIP
+  parcel:
+    replicas: 1
+    # Local PVC proof storage requires a single replica on a zonal PD.
+    volumes:
+      - name: proofs
+        type: pvc
+        mountPath: /home/app
+        size: 1Gi
+    strategy:
+      type: Recreate
+
+ingress:
+  enabled: false
+
+networkPolicy:
+  enabled: true
+  # The node subnet used by kubelet probes.
+  probeCIDRs:
+    - 10.10.0.0/20
+  ingressSourceCIDRs: []
+  egress:
+    enabled: true
+    externalHTTPS:
+      - ai-assistant
+      - merchant
+      - webhook-worker
+      - identity
+
+autoscaling:
+  enabled: false
+podDisruptionBudget:
+  enabled: false
