@@ -83,18 +83,22 @@ kubectl -n swiftdrop port-forward svc/swiftdrop-mailpit 18025:8025
 
 ### Email
 
-The GKE development stack delivers **all** email to the in-cluster Mailpit
-service. Messages never leave the cluster: verification links, password resets
-and parcel notifications are read in Mailpit at `http://localhost:18025`. The
-SMTP settings in `.env` (for example a Gmail app password) are used by Docker
-Compose, not by this overlay, which leaves `global.smtp.host` empty.
+GKE sends mail through the external SMTP relay configured in `.env`. The
+provider host and submission port are committed in the GKE overlay; the sender,
+user, password, reply-to, security mode and support address are read from Secret
+Manager through `global.smtp.fromSecret`, so a personal address never appears in
+Git. `make gke-secrets` publishes the values and the identity, notification and
+merchant pods read them from the Kubernetes Secret.
 
-Switching GKE to a real SMTP relay is a deliberate change: set
-`global.smtp.host`, `port`, `user`, `from` and `supportEmail` in the GKE overlay,
-make `scripts/gke/secrets.sh` upload `SMTP_PASSWORD` (it currently writes an
-empty value), allow outbound SMTP (587/465) in the egress NetworkPolicy, and
-adjust the smoke test that asserts delivery in Mailpit. Keep personal addresses
-out of the committed overlay; store them in Secret Manager instead.
+The egress NetworkPolicy allows only TCP/587 to the internet for those three
+senders. Mailpit remains deployed as a local fallback for Compose and for
+development, but it is not used while `global.smtp.host` points at the relay.
+For an external relay the smoke suite verifies SMTP acceptance through the
+notification worker log (`notification delivered`) instead of reading Mailpit,
+because test recipients such as `example.com` are not real mailboxes.
+
+To change the relay, update `.env`, run `make gke-secrets`, force the
+ExternalSecret sync and restart the three sender deployments.
 
 Argo CD UI:
 

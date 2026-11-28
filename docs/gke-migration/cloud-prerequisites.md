@@ -19,7 +19,7 @@
 5. Created `swiftdrop-gke-node` (Artifact Registry reader + default node role) and
    `swiftdrop-eso` (secret-scoped Secret Accessor + Workload Identity binding).
 6. Created Secret Manager secret `swiftdrop-gke-env` from `.env` (DB/Rabbit URLs
-   composed for in-cluster services; Gemini key included; SMTP empty).
+   composed for in-cluster services; Gemini and SMTP settings included).
 7. Created a **$100/month budget** with 10 alerts at $10 increments.
 8. Created the zonal Standard cluster with Workload Identity, DPv2, authorized
    control-plane network `112.135.73.22/32`, 1 node, 50 GB boot disk.

@@ -304,19 +304,19 @@ helm test swiftdrop -n swiftdrop --logs
 
 Independently verified in `us-central1-a` on GKE `1.35.8-gke.1796000`:
 
-| Check     | Evidence                                                                       |
-| --------- | ------------------------------------------------------------------------------ |
-| Cluster   | `swiftdrop-gke`, 1 × e2-standard-2, Ready; isolated kubeconfig                 |
-| Delivery  | Argo CD `Synced/Healthy/Succeeded`; commit→sync→rollout→Git revert verified    |
-| Workloads | 11 Deployments + 2 StatefulSets Ready; migration Job Complete; PVCs Bound      |
-| Secrets   | Secret Manager → ESO ExternalSecret `Ready=True`; 15 keys; no secrets in Git   |
-| Mesh      | Istio ambient 1.31.3; all pods HBONE; SPIFFE certificates valid                |
-| Smoke     | 21/21, including real Gemini reply, WebSocket, Mailpit email, cross-origin 403 |
-| Workflow  | 19/19, including proofs from the PD and merchant sync to DELIVERED             |
-| Egress    | web→internet blocked; merchant→internet and Gemini allowed                     |
-| Recovery  | pod recreation, SIGTERM exit 0, RabbitMQ/PostgreSQL restart, data 9→9          |
-| Scaling   | web 1→2→1; gateway 200                                                         |
-| Exposure  | no public application Service/LB; private port-forward only                    |
-| Budget    | $100/month with 10 × $10 alerts                                                |
+| Check     | Evidence                                                                                  |
+| --------- | ----------------------------------------------------------------------------------------- |
+| Cluster   | `swiftdrop-gke`, 1 × e2-standard-2, Ready; isolated kubeconfig                            |
+| Delivery  | Argo CD `Synced/Healthy/Succeeded`; commit→sync→rollout→Git revert verified               |
+| Workloads | 11 Deployments + 2 StatefulSets Ready; migration Job Complete; PVCs Bound                 |
+| Secrets   | Secret Manager → ESO ExternalSecret `Ready=True`; 23 keys; no secrets in Git              |
+| Mesh      | Istio ambient 1.31.3; all pods HBONE; SPIFFE certificates valid                           |
+| Smoke     | 21/21, including real Gemini reply, WebSocket, external SMTP acceptance, cross-origin 403 |
+| Workflow  | 19/19, including proofs from the PD and merchant sync to DELIVERED                        |
+| Egress    | web→internet blocked; merchant→internet and Gemini allowed                                |
+| Recovery  | pod recreation, SIGTERM exit 0, RabbitMQ/PostgreSQL restart, data 9→9                     |
+| Scaling   | web 1→2→1; gateway 200                                                                    |
+| Exposure  | no public application Service/LB; private port-forward only                               |
+| Budget    | $100/month with 10 × $10 alerts                                                           |
 
 GKE engineering state, costs, audit and teardown: [`gke-migration/`](gke-migration/).
