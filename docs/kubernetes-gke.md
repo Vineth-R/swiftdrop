@@ -93,6 +93,26 @@ kubectl -n argocd get secret argocd-initial-admin-secret \
 Delete the initial admin secret after retrieving the password. No application
 Service is public; the node's external IP is used only for image pulls.
 
+### Google sign-in
+
+Google sign-in is optional and is enabled only when `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` are all set. The client ID and
+secret are runtime secrets and come from Secret Manager (`make gke-secrets`
+uploads them from `.env`); the redirect URI is plain Helm configuration in
+`helm/environments/values-gke-dev.yaml` and must exactly match an Authorized
+redirect URI on the OAuth client. With the documented port-forward it is:
+
+```
+http://localhost:18080/api/v1/auth/google/callback
+```
+
+Create or edit the OAuth client in the Google Cloud Console
+(APIs & Services → Credentials). `gcloud` cannot create a general OAuth web
+client: the only related command group (`gcloud alpha iap oauth-clients`) is
+deprecated and its API was shut down on 2026-03-19. After changing the client
+secret in the console, update `.env`, run `make gke-secrets`, force the
+ExternalSecret sync and restart the identity deployment.
+
 ## 5. Security and networking
 
 - Restricted Pod Security, non-root, no privilege escalation, dropped
