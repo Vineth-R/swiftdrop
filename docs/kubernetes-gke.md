@@ -81,6 +81,21 @@ kubectl -n swiftdrop port-forward svc/swiftdrop-gateway 18080:8080
 kubectl -n swiftdrop port-forward svc/swiftdrop-mailpit 18025:8025
 ```
 
+### Email
+
+The GKE development stack delivers **all** email to the in-cluster Mailpit
+service. Messages never leave the cluster: verification links, password resets
+and parcel notifications are read in Mailpit at `http://localhost:18025`. The
+SMTP settings in `.env` (for example a Gmail app password) are used by Docker
+Compose, not by this overlay, which leaves `global.smtp.host` empty.
+
+Switching GKE to a real SMTP relay is a deliberate change: set
+`global.smtp.host`, `port`, `user`, `from` and `supportEmail` in the GKE overlay,
+make `scripts/gke/secrets.sh` upload `SMTP_PASSWORD` (it currently writes an
+empty value), allow outbound SMTP (587/465) in the egress NetworkPolicy, and
+adjust the smoke test that asserts delivery in Mailpit. Keep personal addresses
+out of the committed overlay; store them in Secret Manager instead.
+
 Argo CD UI:
 
 ```sh
