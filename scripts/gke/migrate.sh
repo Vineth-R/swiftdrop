@@ -65,6 +65,26 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: {drop: ["ALL"]}
+        # A fresh external database has no baseline bootstrap function; the
+        # local Compose init script normally creates it. Apply it idempotently
+        # before the versioned migrations that reference it.
+        - name: bootstrap-shared-functions
+          image: postgres:16-alpine
+          command:
+            - sh
+            - -ec
+            - |
+              psql "\$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE OR REPLACE FUNCTION public.set_updated_at() RETURNS trigger AS 'BEGIN NEW.updated_at := now(); RETURN NEW; END;' LANGUAGE plpgsql;"
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ${K8S_SECRET_NAME}
+                  key: DATABASE_URL_DIRECT
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
       containers:
         - name: migrate
           image: ${REGISTRY}/migrations:${tag}

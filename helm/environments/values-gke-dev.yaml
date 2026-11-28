@@ -38,7 +38,7 @@ global:
     # Branch-scoped Neon Object Storage. Credentials come from Secret Manager.
     endpoint: https://br-falling-voice-ben0wsgo.storage.c-9.us-east-2.aws.neon.tech
     region: us-east-2
-    bucket: delivery-proofs
+    bucket: swiftdrop-gke-proofs
     usePathStyle: true
   smtp:
     # External relay. The host and port are not personal; the sender, user,
