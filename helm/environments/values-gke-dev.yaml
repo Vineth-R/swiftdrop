@@ -19,7 +19,8 @@ global:
     # Replaced by the release script/Argo CD commit with an immutable tag.
     tag: "gke-8b7b92a"
     pullPolicy: IfNotPresent
-  frontendBaseUrl: http://localhost:8080
+  # The documented access path is a private port-forward on 18080.
+  frontendBaseUrl: http://localhost:18080
   cookie:
     secure: false
     sameSite: lax
@@ -84,6 +85,10 @@ mailpit:
 services:
   identity:
     replicas: 1
+    env:
+      # Must exactly match the Authorized redirect URI on the Google OAuth
+      # client and the port-forward used to reach the gateway.
+      GOOGLE_REDIRECT_URI: http://localhost:18080/api/v1/auth/google/callback
     resources:
       requests:
         cpu: 10m
