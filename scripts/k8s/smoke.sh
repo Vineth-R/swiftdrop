@@ -10,6 +10,15 @@ seed_env=${K8S_SEED_ENV:-${ROOT_DIR}/tmp/k8s-seed.env}
 [ -f "$seed_env" ] || die "$seed_env not found. Run 'make k8s-seed' first."
 load_env_file "$seed_env"
 
+# When the deployment uses an external SMTP relay, mail is not observable in
+# Mailpit. The notification worker's "notification delivered" log then proves
+# the SMTP submission succeeded.
+smtp_host=$(kubectl -n "$K8S_NAMESPACE" get configmap "${K8S_RELEASE}-config"     -o jsonpath='{.data.SMTP_HOST}' 2>/dev/null || true)
+case "$smtp_host" in
+    "" | *mailpit*) external_smtp=0 ;;
+    *) external_smtp=1 ;;
+esac
+
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/swiftdrop-smoke.XXXXXX")
 trap 'rm -rf "$tmpdir"; [ -n "${mailpit_pid:-}" ] && kill "$mailpit_pid" >/dev/null 2>&1 || true' EXIT INT TERM
 
@@ -73,6 +82,10 @@ me_email=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["data
 if [ "$status" = "200" ] && [ "$me_email" = "$SEED_CUSTOMER_EMAIL" ]; then pass "GET /users/me is ownership-scoped"; else fail "GET /users/me returned $status ($me_email)"; fi
 
 section "customer parcel workflow"
+notify_before=0
+if [ "$external_smtp" = "1" ]; then
+    notify_before=$(kubectl -n "$K8S_NAMESPACE" logs "deploy/${K8S_RELEASE}-notification-worker" --since=2h 2>/dev/null | grep -c 'notification delivered' || true)
+fi
 parcel_body=$(printf '{"sender":{"name":"K8s Smoke","phone":"+94770000001","address":"1 Sender Street","city":"Colombo","zoneId":"%s"},"recipient":{"name":"K8s Recipient","phone":"+94770000002","address":"2 Recipient Road","city":"Kandy","zoneId":"%s"},"weightKg":1.5,"sizeCategory":"SMALL","description":"kubernetes smoke test","expectedFee":%s}' "$zone_a" "$zone_b" "$fee")
 status=$(curl -sS -o "$tmpdir/parcel.json" -w '%{http_code}' --max-time 15 -b "$tmpdir/customer.jar" \
     -H 'Content-Type: application/json' -H "Idempotency-Key: $(uuidgen 2>/dev/null || openssl rand -hex 16 | sed 's/\(........\)\(....\)\(....\)\(....\)\(............\)/\1-\2-\3-\4-\5/')" \
@@ -143,29 +156,49 @@ else
     warn "node or customer token unavailable; skipping WebSocket check"
 fi
 
-section "asynchronous delivery (outbox -> RabbitMQ -> notification -> SMTP)"
-kubectl -n "$K8S_NAMESPACE" port-forward "svc/${K8S_RELEASE}-mailpit" 18025:8025 >/dev/null 2>&1 &
-mailpit_pid=$!
-i=0
-until curl -fsS --max-time 2 http://localhost:18025/api/v1/messages >/dev/null 2>&1; do
-    i=$((i + 1))
-    [ "$i" -ge 30 ] && break
-    sleep 1
-done
-mail_found=0
-i=0
-while [ "$i" -lt 30 ]; do
-    if curl -fsS --max-time 3 http://localhost:18025/api/v1/messages 2>/dev/null | grep -qi "$SEED_CUSTOMER_EMAIL"; then
-        mail_found=1
-        break
+if [ "$external_smtp" = "1" ]; then
+    section "asynchronous delivery (outbox -> RabbitMQ -> notification -> external SMTP)"
+    mail_found=0
+    i=0
+    while [ "$i" -lt 30 ]; do
+        delivered=$(kubectl -n "$K8S_NAMESPACE" logs "deploy/${K8S_RELEASE}-notification-worker" --since=2h 2>/dev/null | grep -c 'notification delivered' || true)
+        if [ "$delivered" -gt "$notify_before" ]; then
+            mail_found=1
+            break
+        fi
+        i=$((i + 1))
+        sleep 2
+    done
+    if [ "$mail_found" -eq 1 ]; then
+        pass "parcel email accepted by external SMTP (notification delivery logged)"
+    else
+        fail "no external SMTP delivery logged within 60s"
     fi
-    i=$((i + 1))
-    sleep 2
-done
-if [ "$mail_found" -eq 1 ]; then
-    pass "parcel email delivered to Mailpit"
 else
-    fail "no parcel email observed in Mailpit within 60s"
+    section "asynchronous delivery (outbox -> RabbitMQ -> notification -> SMTP)"
+    kubectl -n "$K8S_NAMESPACE" port-forward "svc/${K8S_RELEASE}-mailpit" 18025:8025 >/dev/null 2>&1 &
+    mailpit_pid=$!
+    i=0
+    until curl -fsS --max-time 2 http://localhost:18025/api/v1/messages >/dev/null 2>&1; do
+        i=$((i + 1))
+        [ "$i" -ge 30 ] && break
+        sleep 1
+    done
+    mail_found=0
+    i=0
+    while [ "$i" -lt 30 ]; do
+        if curl -fsS --max-time 3 http://localhost:18025/api/v1/messages 2>/dev/null | grep -qi "$SEED_CUSTOMER_EMAIL"; then
+            mail_found=1
+            break
+        fi
+        i=$((i + 1))
+        sleep 2
+    done
+    if [ "$mail_found" -eq 1 ]; then
+        pass "parcel email delivered to Mailpit"
+    else
+        fail "no parcel email observed in Mailpit within 60s"
+    fi
 fi
 
 printf '\n%d checks, %d failure(s)\n' "$checks" "$failures"

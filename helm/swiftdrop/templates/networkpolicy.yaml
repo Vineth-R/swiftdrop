@@ -205,6 +205,34 @@ spec:
         - protocol: TCP
           port: 443
 {{- end }}
+{{- range $component := .Values.networkPolicy.egress.externalSMTP }}
+---
+# Outbound SMTP submission for components that send mail through an external
+# relay. Only the submission port is opened; recipient MX delivery is not.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-egress-smtp-%s" (include "swiftdrop.fullname" $) $component | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" $ "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "swiftdrop.selectorLabels" (dict "root" $ "component" $component) | nindent 6 }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 587
+{{- end }}
 {{- end }}
 {{- range $target, $sources := .Values.networkPolicy.ingressRules }}
 {{- $targetEnabled := true }}

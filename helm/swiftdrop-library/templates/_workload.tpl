@@ -46,12 +46,25 @@ Secrets are referenced key-by-key instead of envFrom so a compromised workload
       key: INTERNAL_TOKEN
 {{- end }}
 {{- if $svc.needsSMTP }}
+{{- if $root.Values.global.smtp.fromSecret }}
+# The whole SMTP configuration comes from the Secret (GKE + Secret Manager), so
+# a personal sender address never has to appear in committed values.
+{{- range $key := (list "SMTP_HOST" "SMTP_PORT" "SMTP_USER" "SMTP_PASSWORD" "SMTP_FROM" "SMTP_FROM_NAME" "SMTP_REPLY_TO" "SMTP_SECURE" "SUPPORT_EMAIL") }}
+- name: {{ $key }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ $secretName }}
+      key: {{ $key }}
+      optional: true
+{{- end }}
+{{- else }}
 - name: SMTP_PASSWORD
   valueFrom:
     secretKeyRef:
       name: {{ $secretName }}
       key: SMTP_PASSWORD
       optional: true
+{{- end }}
 {{- end }}
 {{- if $svc.needsProofStorage }}
 - name: STORAGE_ACCESS_KEY_ID

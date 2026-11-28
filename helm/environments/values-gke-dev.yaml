@@ -35,8 +35,12 @@ global:
     provider: local
     localDir: /home/app/proofs
   smtp:
-    host: ""
-    port: 1025
+    # External relay. The host and port are not personal; the sender, user,
+    # password and support address are supplied by Secret Manager
+    # (global.smtp.fromSecret).
+    host: smtp.gmail.com
+    port: 587
+    fromSecret: true
   supportEmail: ""
 
 secrets:
@@ -191,6 +195,11 @@ networkPolicy:
       - merchant
       - webhook-worker
       - identity
+    # SMTP submission for the three mail senders.
+    externalSMTP:
+      - identity
+      - notification-worker
+      - merchant
 
 autoscaling:
   enabled: false
