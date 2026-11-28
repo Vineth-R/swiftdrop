@@ -20,10 +20,14 @@ required=['POSTGRES_PASSWORD','RABBITMQ_DEFAULT_PASS','JWT_ACCESS_SECRET','JWT_R
 missing=[k for k in required if not env.get(k)]
 if missing: raise SystemExit('missing .env values: '+','.join(missing))
 user=env.get('POSTGRES_USER','swiftdrop'); db=env.get('POSTGRES_DB','swiftdrop'); ruser=env.get('RABBITMQ_DEFAULT_USER','swiftdrop')
+incluster_url=f"postgres://{user}:{env['POSTGRES_PASSWORD']}@swiftdrop-postgres:5432/{db}?sslmode=disable"
+database_url=env.get('GKE_DATABASE_URL') or incluster_url
+database_url_direct=env.get('GKE_DATABASE_URL_DIRECT') or database_url
 data={
  'POSTGRES_PASSWORD':env['POSTGRES_PASSWORD'],
  'RABBITMQ_PASSWORD':env['RABBITMQ_DEFAULT_PASS'],
- 'DATABASE_URL':f"postgres://{user}:{env['POSTGRES_PASSWORD']}@swiftdrop-postgres:5432/{db}?sslmode=disable",
+ 'DATABASE_URL':database_url,
+ 'DATABASE_URL_DIRECT':database_url_direct,
  'RABBITMQ_URL':f"amqp://{ruser}:{env['RABBITMQ_DEFAULT_PASS']}@swiftdrop-rabbitmq:5672/",
  'JWT_ACCESS_SECRET':env['JWT_ACCESS_SECRET'],
  'JWT_REFRESH_SECRET':env['JWT_REFRESH_SECRET'],
@@ -40,8 +44,8 @@ data={
  'SMTP_SECURE':env.get('SMTP_SECURE','auto'),
  'SUPPORT_EMAIL':env.get('SUPPORT_EMAIL',''),
  'GEMINI_API_KEY':env.get('GEMINI_API_KEY',''),
- 'STORAGE_ACCESS_KEY_ID':'',
- 'STORAGE_SECRET_ACCESS_KEY':'',
+ 'STORAGE_ACCESS_KEY_ID':env.get('GKE_STORAGE_ACCESS_KEY_ID') or env.get('STORAGE_ACCESS_KEY_ID',''),
+ 'STORAGE_SECRET_ACCESS_KEY':env.get('GKE_STORAGE_SECRET_ACCESS_KEY') or env.get('STORAGE_SECRET_ACCESS_KEY',''),
  'GOOGLE_CLIENT_ID':env.get('GOOGLE_CLIENT_ID',''),
  'GOOGLE_CLIENT_SECRET':env.get('GOOGLE_CLIENT_SECRET',''),
 }

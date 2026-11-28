@@ -45,16 +45,22 @@ spec:
         runAsGroup: 65532
         seccompProfile: {type: RuntimeDefault}
       initContainers:
-        - name: wait-for-postgres
+        - name: wait-for-database
           image: postgres:16-alpine
           command:
             - sh
             - -ec
             - |
               i=0
-              until pg_isready -q -h swiftdrop-postgres -p 5432 -U swiftdrop -d swiftdrop; do
+              until pg_isready -q -d "\$DATABASE_URL"; do
                 i=\$((i + 1)); [ "\$i" -ge 60 ] && exit 1; sleep 2
               done
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ${K8S_SECRET_NAME}
+                  key: DATABASE_URL_DIRECT
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -70,7 +76,7 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: ${K8S_SECRET_NAME}
-                  key: DATABASE_URL
+                  key: DATABASE_URL_DIRECT
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

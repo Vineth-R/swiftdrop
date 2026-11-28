@@ -610,6 +610,8 @@ networkPolicy:
     externalHTTPS: []
     # Components allowed TCP/587 (SMTP submission) to the internet.
     externalSMTP: []
+    # Components allowed TCP/5432 to an external PostgreSQL (Neon/Cloud SQL).
+    externalPostgres: []
   # Allowed east-west ingress. Egress is intentionally unrestricted for now
   # (external webhooks, SMTP, Gemini, DNS); egress policies are future hardening.
   ingressRules:

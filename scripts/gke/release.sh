@@ -28,8 +28,8 @@ git -C "$ROOT_DIR" commit -m "release(gke): deploy image ${tag}" >/dev/null
 git -C "$ROOT_DIR" push origin "$(git -C "$ROOT_DIR" branch --show-current)" >/dev/null
 
 kubectl -n argocd annotate application swiftdrop argocd.argoproj.io/refresh=hard --overwrite >/dev/null 2>&1 || true
-# Wait for PostgreSQL before running migrations; this also covers the first sync.
-kubectl -n "$K8S_NAMESPACE" rollout status statefulset/swiftdrop-postgres --timeout=600s
+# PostgreSQL is external (Neon), so there is no StatefulSet to wait for; the
+# migration Job waits for the database itself.
 IMAGE_TAG="$tag" "${ROOT_DIR}/scripts/gke/migrate.sh"
 i=0
 while [ "$i" -lt 120 ]; do

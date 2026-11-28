@@ -191,10 +191,12 @@ spec:
         {{- include "swiftdrop.podSecurityContext" (dict "root" $root "overrides" $svc.podSecurityContext) | nindent 8 }}
       {{- if or $svc.needsDatabase $svc.needsRabbitMQ }}
       initContainers:
-        {{- if $svc.needsDatabase }}
+        {{- if and $svc.needsDatabase (not $root.Values.global.database.external) }}
         # Bounded wait for the database. Compose used depends_on; Kubernetes
         # has no startup ordering, and a process that fails on a cold database
         # would otherwise crash-loop. 60 attempts x 2s, then the pod restarts.
+        # An external database (Neon/Cloud SQL) is reachable without a local
+        # Service, so it uses the service's own reconnect behaviour instead.
         - name: wait-for-postgres
           image: "{{ $root.Values.postgres.image.repository }}:{{ $root.Values.postgres.image.tag }}"
           imagePullPolicy: {{ $root.Values.postgres.image.pullPolicy }}

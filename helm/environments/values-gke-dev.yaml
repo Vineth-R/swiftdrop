@@ -1,10 +1,10 @@
 # GKE development overlay.
 #
 # Purpose: a production-shaped but cost-minimal development deployment in
-# us-central1-a on one zonal GKE Standard node. Data services, Mailpit and proof
-# storage are in-cluster (no Cloud SQL, no managed broker, no object storage).
-# Access is private through kubectl port-forward; no load balancer, public
-# ingress, domain or TLS is provisioned.
+# us-central1-a on one zonal GKE Standard node. PostgreSQL is a dedicated Neon
+# branch, proof storage is Neon Object Storage, and RabbitMQ/Mailpit stay
+# in-cluster. Access is private through kubectl port-forward; no load balancer,
+# public ingress, domain or TLS is provisioned.
 #
 # Secrets are pulled from Secret Manager by External Secrets into the
 # `swiftdrop-secrets` Kubernetes Secret. Never put secret values in Git.
@@ -27,13 +27,19 @@ global:
   # Pod, service and node ranges in the dedicated VPC.
   httpTrustedProxies: "10.0.0.0/8"
   database:
-    sslMode: disable
-    external: false
+    sslMode: require
+    # PostgreSQL is the dedicated Neon `gke-dev` branch; DATABASE_URL and
+    # DATABASE_URL_DIRECT come from Secret Manager.
+    external: true
   rabbitmq:
     external: false
   storage:
-    provider: local
-    localDir: /home/app/proofs
+    provider: neon
+    # Branch-scoped Neon Object Storage. Credentials come from Secret Manager.
+    endpoint: https://br-falling-voice-ben0wsgo.storage.c-9.us-east-2.aws.neon.tech
+    region: us-east-2
+    bucket: delivery-proofs
+    usePathStyle: true
   smtp:
     # External relay. The host and port are not personal; the sender, user,
     # password and support address are supplied by Secret Manager
@@ -55,16 +61,8 @@ externalSecrets:
   refreshInterval: 1h
 
 postgres:
-  enabled: true
-  # Digest-pinned official image: a re-pushed tag cannot change a release.
-  image:
-    digest: sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
-  storage:
-    size: 2Gi
-  resources:
-    requests:
-      cpu: 20m
-      memory: 128Mi
+  # PostgreSQL is external (Neon branch); no StatefulSet or PVC is created.
+  enabled: false
 
 rabbitmq:
   enabled: true
@@ -158,14 +156,8 @@ services:
       requests:
         cpu: 15m
         memory: 48Mi
-    # Local PVC proof storage requires a single replica on a zonal PD.
-    volumes:
-      - name: proofs
-        type: pvc
-        mountPath: /home/app
-        size: 1Gi
-    strategy:
-      type: Recreate
+    # Proofs are stored in Neon Object Storage; no local proof PVC is needed.
+
 
 # Migrations are a release pre-sync step (scripts/gke/migrate.sh) because the
 # database is in-cluster: Argo CD's PostSync hook cannot run before the app is
@@ -195,6 +187,17 @@ networkPolicy:
       - merchant
       - webhook-worker
       - identity
+      # Proof uploads and presigned downloads use Neon Object Storage.
+      - parcel
+    # PostgreSQL clients reach the Neon branch over TLS on 5432.
+    externalPostgres:
+      - identity
+      - parcel
+      - pricing
+      - merchant
+      - notification-worker
+      - realtime
+      - migrations
     # SMTP submission for the three mail senders.
     externalSMTP:
       - identity
