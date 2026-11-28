@@ -71,9 +71,10 @@ secret, analyzer webhook overlap) are in `security-review.md`.
 
 ## Cost
 
-Expected ~$58/month in us-central1: node ~$49, boot disk ~$5, PVCs ~$0.4,
-external IP ~$3.65, registry/egress/logging ~$1, control plane $73 offset by the
-$74.40 zonal free-tier credit. Worst case without the credit ~$131/month. No
+Expected ~$58/month in us-central1: node ~$49, boot disk ~$5, RabbitMQ PVC
+~$0.2, external IP ~$3.65, registry/egress/logging ~$1, control plane $73
+offset by the $74.40 zonal free-tier credit, plus Neon branch/object-storage
+usage in the existing account. Worst case without the credit ~$131/month. No
 NAT, load balancer, static IP or managed database. See `cost-estimation.md`.
 
 ## Reproduction and teardown

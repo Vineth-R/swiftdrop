@@ -47,5 +47,8 @@ Platform namespaces: `argocd`, `external-secrets`, `istio-system`,
 - Budget (no cost by itself).
 - Secret Manager secret (unless `DELETE_SECRET=1`).
 - Artifact Registry images (unless `DELETE_IMAGES=1`).
+- Neon `gke-dev` branch, `swiftdrop_gke` database, `swiftdrop-gke-proofs`
+  bucket and the branch-scoped credential. These are outside GCP and must be
+  deleted in Neon separately.
 
 Everything else in the table is deleted by `make gke-cleanup`.

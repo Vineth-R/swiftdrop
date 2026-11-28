@@ -79,3 +79,18 @@ full re-test), not an application change. The dev environment has no public
 ingress and the gateway is reachable only through `kubectl port-forward`. The CI
 Trivy/SBOM gate remains the release control; production should mirror third-party
 images into Artifact Registry so they are continually scanned there too.
+
+## Neon branch and object storage switch (2026-11-28)
+
+- Branch `gke-dev` created from production in project `proud-rice-63339713`;
+  deployment uses a new `swiftdrop_gke` database, not `neondb`.
+- Proof bucket `swiftdrop-gke-proofs` created on the branch; the inherited
+  production bucket is not used.
+- Fresh schema migrated with the release Job; the shared `public.set_updated_at`
+  helper is bootstrapped idempotently before migrations.
+- Re-seeded: 5 demo users, 1 approved merchant, 6 parcels, 5 pricing zones.
+- Final regression after the switch: smoke **21/21**, workflow **19/19**,
+  `GKE verification failures: 0`; proofs uploaded to and served from Neon
+  Object Storage; Argo CD **Synced/Healthy**.
+- The old in-cluster PostgreSQL and proof PVCs were removed; only the RabbitMQ
+  PVC remains.

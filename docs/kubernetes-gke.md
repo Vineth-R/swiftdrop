@@ -4,8 +4,9 @@
 **Scope:** one-zone GKE Standard development cluster with a dedicated Neon
 PostgreSQL branch and Neon Object Storage, in-cluster RabbitMQ/Mailpit, private
 access, Istio ambient mTLS, Secret Manager, and Argo CD.
-**Not production-ready:** no Cloud SQL/managed broker/backups, public TLS/domain,
-HA, shared realtime/AI state, or WAF.
+**Not production-ready:** no managed/HA RabbitMQ, public TLS/domain, cluster
+HA, shared realtime/AI state, or WAF. PostgreSQL durability/backups come from
+Neon.
 
 Detailed evidence: [`docs/gke-migration/`](gke-migration/).
 
