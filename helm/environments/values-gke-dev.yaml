@@ -156,8 +156,11 @@ services:
       requests:
         cpu: 15m
         memory: 48Mi
-    # Proofs are stored in Neon Object Storage; no local proof PVC is needed.
-
+    # Proofs are stored in Neon Object Storage; override the chart default
+    # proof PVC so no volume is mounted and the pod can roll normally.
+    volumes: []
+    strategy:
+      type: RollingUpdate
 
 # Migrations are a release pre-sync step (scripts/gke/migrate.sh) because the
 # database is in-cluster: Argo CD's PostSync hook cannot run before the app is

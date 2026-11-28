@@ -245,20 +245,20 @@ details.
 
 ## 5. Technology stack
 
-| Layer         | Choice                                                                                                                    |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Frontend      | Next.js 16 App Router, React 19, TypeScript 6, Tailwind CSS v4, shadcn/ui (Radix), Lucide icons, `react-markdown`         |
-| Monorepo      | Nx 24, pnpm 12.15.0, Vitest, Playwright                                                                                   |
-| Backend       | Go 1.27.4, Gin v1.12.0, one root Go module                                                                                |
-| Data          | PostgreSQL 16, pgx, golang-migrate v4.18.3                                                                                |
-| Messaging     | RabbitMQ 4.1 management (`amqp091-go`)                                                                                    |
-| AI            | Google Gemini through `google.golang.org/genai`                                                                           |
-| Storage       | Local filesystem (development), VersityGW S3-compatible (opt-in), Neon Object Storage (production)                        |
-| Edge          | Nginx 1.27                                                                                                                |
-| Local runtime | Docker Compose v2                                                                                                         |
-| Kubernetes    | k3d 5.9 local + GKE Standard dev (us-central1-a); Helm, Istio ambient, Argo CD, Secret Manager; production overlay static |
-| CI/CD         | GitHub Actions, GHCR image publication, CodeQL, Gitleaks, Trivy, Syft                                                     |
-| Observability | `log/slog`, request IDs, Prometheus `/metrics`                                                                            |
+| Layer         | Choice                                                                                                                                                      |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend      | Next.js 16 App Router, React 19, TypeScript 6, Tailwind CSS v4, shadcn/ui (Radix), Lucide icons, `react-markdown`                                           |
+| Monorepo      | Nx 24, pnpm 12.15.0, Vitest, Playwright                                                                                                                     |
+| Backend       | Go 1.27.4, Gin v1.12.0, one root Go module                                                                                                                  |
+| Data          | PostgreSQL 16, pgx, golang-migrate v4.18.3                                                                                                                  |
+| Messaging     | RabbitMQ 4.1 management (`amqp091-go`)                                                                                                                      |
+| AI            | Google Gemini through `google.golang.org/genai`                                                                                                             |
+| Storage       | Local filesystem (development), VersityGW S3-compatible (opt-in), Neon Object Storage (production)                                                          |
+| Edge          | Nginx 1.27                                                                                                                                                  |
+| Local runtime | Docker Compose v2                                                                                                                                           |
+| Kubernetes    | k3d 5.9 local + GKE Standard dev (us-central1-a) with a Neon branch/object storage; Helm, Istio ambient, Argo CD, Secret Manager; production overlay static |
+| CI/CD         | GitHub Actions, GHCR image publication, CodeQL, Gitleaks, Trivy, Syft                                                                                       |
+| Observability | `log/slog`, request IDs, Prometheus `/metrics`                                                                                                              |
 
 ## 6. Repository structure
 
@@ -489,8 +489,8 @@ copied into the cluster; AI runs with the deterministic `mock` provider.
 | `make k8s-status` / `make k8s-resources`           | Status and measured CPU/memory                                   |
 | `CONFIRM_DELETE=swiftdrop make k8s-cluster-delete` | Remove the cluster and its data                                  |
 
-GKE development deployment (single-zone Standard, Istio ambient, Argo CD,
-Secret Manager, private access):
+GKE development deployment (single-zone Standard, Neon branch and object
+storage, Istio ambient, Argo CD, Secret Manager, private access):
 
 ```sh
 make gke-preflight

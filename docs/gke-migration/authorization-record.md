@@ -22,14 +22,18 @@ instruction message; no credentials are recorded here):
 ## Scope actually executed
 
 - Project `sharp-maker-516018-j7`; zone `us-central1-a`; one zonal Standard
-  cluster, one `e2-standard-2` node; in-cluster PostgreSQL/RabbitMQ/Mailpit;
-  proof PVC; Istio ambient; ESO + Secret Manager; Argo CD; private port-forward;
-  no public LB/domain/TLS; $100 budget with $10 alerts.
+  cluster, one `e2-standard-2` node; dedicated Neon `gke-dev` branch and
+  `swiftdrop-gke-proofs` bucket; in-cluster RabbitMQ/Mailpit; Istio ambient;
+  ESO + Secret Manager; Argo CD; private port-forward; no public LB/domain/TLS;
+  $100 budget with $10 alerts.
+- **Superseding change:** the operator subsequently approved moving PostgreSQL
+  to a branch of the existing Neon project and proofs to Neon Object Storage,
+  with a fresh re-seed. The GKE data is isolated in `swiftdrop_gke` and the new
+  bucket; production tables are not used.
 - Images are in **Artifact Registry** (the current Google registry). GCR (`gcr.io`)
   is the legacy service and was not used.
-- The in-cluster database is used instead of the production Neon database to
-  avoid running migrations/seeds against production data and cross-cloud
-  latency. Neon remains the production external-database option.
+- The deployment uses a dedicated Neon branch/database instead of the
+  production database, so migrations/seeds cannot touch production tables.
 - Google Cloud has no free default domain for GKE; the private access choice
   removes the need for one.
 

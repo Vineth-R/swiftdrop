@@ -4,9 +4,9 @@
 
 The existing local Kubernetes implementation was independently audited, corrected
 and extended into a working GKE development environment. The application is
-deployed in `us-central1-a` on a single-zone GKE Standard node with in-cluster
-PostgreSQL/RabbitMQ/Mailpit, Secret Manager, Istio ambient mTLS, Argo CD and
-private access. GKE smoke (21/21) and workflow (19/19) suites pass, including real
+deployed in `us-central1-a` on a single-zone GKE Standard node with a dedicated
+Neon PostgreSQL branch and Neon Object Storage, in-cluster RabbitMQ/Mailpit,
+Secret Manager, Istio ambient mTLS, Argo CD and private access. GKE smoke (21/21) and workflow (19/19) suites pass, including real
 Gemini calls, WebSocket, email, proofs, merchant synchronization, egress
 allow/deny and dependency recovery.
 
@@ -25,11 +25,11 @@ The full finding list is in `independent-audit.md`.
 
 ## GKE readiness and architecture
 
-GKE Standard zonal was selected over Autopilot because the stack has zonal RWO
-volumes for PostgreSQL, RabbitMQ and proofs, and because the low app requests would
-be mutated by Autopilot. In-cluster data services were selected per the operator
-request and to avoid Cloud SQL/managed-broker cost and migration. Neon remains the
-production database path; the dev database is deliberately isolated.
+GKE Standard zonal was selected over Autopilot because the stack needs a zonal
+RWO volume for RabbitMQ, and because the low app requests would be mutated by
+Autopilot. PostgreSQL and proof storage now use a dedicated Neon branch and
+bucket, isolated from production by a separate `swiftdrop_gke` database and a
+new `swiftdrop-gke-proofs` bucket. RabbitMQ/Mailpit remain in-cluster.
 
 Artifact Registry replaces legacy GCR. Secrets come from Secret Manager via
 External Secrets and Workload Identity. Argo CD renders the committed Helm chart.
@@ -39,15 +39,15 @@ approved.
 
 ## Runtime status
 
-| Item      | Value                                                         |
-| --------- | ------------------------------------------------------------- |
-| Cluster   | `swiftdrop-gke`, us-central1-a, 1.35.8, 1 node e2-standard-2  |
-| Argo CD   | Synced / Healthy                                              |
-| Workloads | 11 Deployments + 2 StatefulSets Ready; migration Job Complete |
-| Data      | PostgreSQL, RabbitMQ, Mailpit in-cluster; 3 PVCs Bound        |
-| Mesh      | Istio ambient 1.31.3; HBONE + SPIFFE mTLS                     |
-| Access    | private gateway port-forward; no public Service/LB            |
-| Budget    | $100/month, $10-step alerts                                   |
+| Item      | Value                                                                                 |
+| --------- | ------------------------------------------------------------------------------------- |
+| Cluster   | `swiftdrop-gke`, us-central1-a, 1.35.8, 1 node e2-standard-2                          |
+| Argo CD   | Synced / Healthy                                                                      |
+| Workloads | 11 Deployments + 1 StatefulSet (RabbitMQ) Ready; migration Job Complete               |
+| Data      | Neon `gke-dev` branch + Neon Object Storage; RabbitMQ/Mailpit in-cluster; 1 PVC Bound |
+| Mesh      | Istio ambient 1.31.3; HBONE + SPIFFE mTLS                                             |
+| Access    | private gateway port-forward; no public Service/LB                                    |
+| Budget    | $100/month, $10-step alerts                                                           |
 
 ## Problems and fixes
 

@@ -1,8 +1,9 @@
 # GKE development deployment
 
 **Status:** deployed and verified in `us-central1-a` (2026-11-28).
-**Scope:** one-zone GKE Standard development cluster with in-cluster data
-services, private access, Istio ambient mTLS, Secret Manager, and Argo CD.
+**Scope:** one-zone GKE Standard development cluster with a dedicated Neon
+PostgreSQL branch and Neon Object Storage, in-cluster RabbitMQ/Mailpit, private
+access, Istio ambient mTLS, Secret Manager, and Argo CD.
 **Not production-ready:** no Cloud SQL/managed broker/backups, public TLS/domain,
 HA, shared realtime/AI state, or WAF.
 
@@ -10,42 +11,46 @@ Detailed evidence: [`docs/gke-migration/`](gke-migration/).
 
 ## 1. What is running
 
-| Item                | Value                                                                   |
-| ------------------- | ----------------------------------------------------------------------- |
-| Project             | `sharp-maker-516018-j7` ("Swift Drop")                                  |
-| Region / zone       | `us-central1` / `us-central1-a`                                         |
-| Cluster             | `swiftdrop-gke`, GKE Standard zonal, `1.35.8-gke.1796000`               |
-| Node                | 1 × `e2-standard-2` (2 vCPU/8 GiB), 50 GB pd-balanced                   |
-| Namespace / release | `swiftdrop` / `swiftdrop`                                               |
-| Registry            | `us-central1-docker.pkg.dev/sharp-maker-516018-j7/swiftdrop`            |
-| Image tag           | `gke-8b7b92a` (patched Alpine, zero first-party CVE findings)           |
-| Delivery            | Argo CD 3.6.3 application `swiftdrop`, automated sync/prune/self-heal   |
-| Mesh                | Istio ambient 1.31.3, `global.platform=gke`, HBONE + SPIFFE mTLS        |
-| Secrets             | Secret Manager `swiftdrop-gke-env` → ExternalSecret `swiftdrop-secrets` |
-| Data                | In-cluster PostgreSQL 16, RabbitMQ 4.1, Mailpit; PVC proof storage      |
-| Access              | Private `kubectl port-forward`; no public Service/LB/domain/TLS         |
-| Budget              | $100/month, alerts every $10                                            |
+| Item                | Value                                                                                              |
+| ------------------- | -------------------------------------------------------------------------------------------------- |
+| Project             | `sharp-maker-516018-j7` ("Swift Drop")                                                             |
+| Region / zone       | `us-central1` / `us-central1-a`                                                                    |
+| Cluster             | `swiftdrop-gke`, GKE Standard zonal, `1.35.8-gke.1796000`                                          |
+| Node                | 1 × `e2-standard-2` (2 vCPU/8 GiB), 50 GB pd-balanced                                              |
+| Namespace / release | `swiftdrop` / `swiftdrop`                                                                          |
+| Registry            | `us-central1-docker.pkg.dev/sharp-maker-516018-j7/swiftdrop`                                       |
+| Image tag           | `gke-8b7b92a` (patched Alpine, zero first-party CVE findings)                                      |
+| Delivery            | Argo CD 3.6.3 application `swiftdrop`, automated sync/prune/self-heal                              |
+| Mesh                | Istio ambient 1.31.3, `global.platform=gke`, HBONE + SPIFFE mTLS                                   |
+| Secrets             | Secret Manager `swiftdrop-gke-env` → ExternalSecret `swiftdrop-secrets`                            |
+| Data                | Neon `gke-dev` branch (`swiftdrop_gke`) + Neon Object Storage; in-cluster RabbitMQ 4.1 and Mailpit |
+| Access              | Private `kubectl port-forward`; no public Service/LB/domain/TLS                                    |
+| Budget              | $100/month, alerts every $10                                                                       |
 
 All swiftdrop pods are Ready. The app includes identity, pricing, parcel,
 merchant, realtime, notification-worker, ai-assistant, webhook-worker, web and
-the nginx gateway, plus the in-cluster data services.
+the nginx gateway, plus in-cluster RabbitMQ and Mailpit.
 
 ## 2. Why this architecture
 
-- **Standard zonal, not Autopilot:** zonal RWO persistent disks for PostgreSQL,
-  RabbitMQ and proofs; predictable cost; no admission mutation of low requests.
-- **In-cluster data services:** the operator asked for the default components;
-  RabbitMQ has no first-party managed GCP service, and Cloud SQL would add cost
-  and a data migration for an educational deployment.
+- **Standard zonal, not Autopilot:** predictable cost and no admission mutation
+  of the low requests; RabbitMQ still needs a zonal RWO disk.
+- **Data:** PostgreSQL is a dedicated Neon branch (`gke-dev`) with its own
+  database (`swiftdrop_gke`); PostgreSQL data and proofs survive cluster
+  teardown. The branch is isolated from the production database and its object
+  storage uses a new private bucket (`swiftdrop-gke-proofs`) rather than the
+  inherited production bucket. RabbitMQ and Mailpit remain in-cluster because
+  RabbitMQ has no first-party managed GCP service.
+- **Proofs:** uploaded through the existing S3-compatible adapter to Neon
+  Object Storage; the parcel deployment no longer mounts a proof PVC.
 - **Private access:** no domain was available and GCP does not provide a free
   default domain for GKE. Port-forward avoids public cleartext auth and LB/TLS
   cost. Public HTTPS is a separate, authorized production step.
 - **Artifact Registry:** Google's current Docker registry. GCR (`gcr.io`) is the
   legacy service and is not used.
-- **Neon:** the production database remains Neon. This dev cluster deliberately
-  uses an isolated in-cluster PostgreSQL so migrations/seeds cannot touch
-  production data. Switching to Neon later is a values/secret change
-  (`global.database.external=true`, real `DATABASE_URL`; ideally a Neon branch).
+- **Neon isolation:** the branch is created from production but the deployment
+  uses a separate database created inside it, so production tables are never
+  read or modified. Migrations and seeds run only against `swiftdrop_gke`.
 
 ## 3. Prerequisites and commands
 
@@ -67,10 +72,13 @@ make gke-cleanup-plan
 CONFIRM_DELETE=swiftdrop-gke make gke-cleanup
 ```
 
-`gke-deploy` stores the runtime environment in Secret Manager from `.env` (DB and
-Rabbit URLs are composed for the in-cluster Services), builds amd64 images,
-runs migrations **before** the application rollout, commits the immutable tag,
-and waits for Argo CD.
+`gke-deploy` stores the runtime environment in Secret Manager from `.env`,
+builds amd64 images, runs migrations **before** the application rollout, commits
+the immutable tag, and waits for Argo CD. For this deployment `.env` supplies
+`GKE_DATABASE_URL` (pooled), `GKE_DATABASE_URL_DIRECT` (migrations) and the
+branch-scoped `GKE_STORAGE_ACCESS_KEY_ID`/`GKE_STORAGE_SECRET_ACCESS_KEY`; the
+in-cluster URL and storage keys remain the fallback for a self-contained
+deployment. Demo data is seeded separately after migrations (see below).
 
 ## 4. Access
 
@@ -138,21 +146,32 @@ ExternalSecret sync and restart the identity deployment.
   capabilities, RuntimeDefault seccomp.
 - Istio ambient mTLS (HBONE/SPIFFE) for all application workloads.
 - Default-deny ingress/egress; internal/DNS/HBONE/istio-system/probe SNAT are
-  allowed, and internet HTTPS only for identity, merchant, webhook-worker and AI.
-- Control plane authorized to the operator IP only. Update it when the IP changes.
+  allowed. Internet HTTPS is limited to identity, merchant, webhook-worker, AI
+  and parcel (Neon Object Storage); SMTP submission (587) to identity,
+  notification-worker and merchant; PostgreSQL (5432) to every database client
+  and the migration Job.
+- Control plane authorized to the operator IP only. The ISP address is dynamic;
+  update the allow-list when it changes.
 - Secret Manager + External Secrets + Workload Identity; no secrets in Git.
 - No public application Service, ingress, load balancer, static IP or Cloud NAT.
 
 ## 6. Operational notes
 
-- **Migrations:** `scripts/gke/migrate.sh`; Argo CD's Helm hook is disabled in the
-  GKE overlay because a PostSync hook deadlocks on a fresh in-cluster schema.
+- **Migrations:** `scripts/gke/migrate.sh`; it waits for the database, creates
+  the shared `public.set_updated_at()` helper (the local Compose init script
+  normally does this), then runs every service migration with
+  `DATABASE_URL_DIRECT`.
+- **Seeding:** after migrations, run `make seed`, `make seed-merchant` and
+  `make seed-parcels` with `DATABASE_URL` set to the branch's direct URL,
+  `APP_ENV=development` and `ALLOW_REMOTE_SEED=1`. The merchant seed needs a
+  port-forward to identity because it creates the owner through the internal
+  API. The seeds are idempotent.
 - **Images:** `scripts/gke/build-images.sh` cross-compiles Go binaries for
   linux/amd64 and builds web/migrations with buildx. Do not use `latest`. The
   migration image compiles golang-migrate from source with the repository's Go
-  toolchain. First-party images are tagged with the git short SHA; PostgreSQL,
-  RabbitMQ, Mailpit and nginx are pinned by digest in the GKE overlay, so a
-  re-pushed upstream tag cannot change a release.
+  toolchain. First-party images are tagged with the git short SHA; RabbitMQ, Mailpit and
+  nginx are pinned by digest in the GKE overlay, so a re-pushed upstream tag
+  cannot change a release.
 - **Chart dependency:** `helm/swiftdrop/charts/swiftdrop-library-0.1.0.tgz` is
   vendored in Git because Argo CD does not build chart dependencies. Refresh it
   with `helm dependency build helm/swiftdrop` after changing the library chart.
@@ -168,10 +187,11 @@ ExternalSecret sync and restart the identity deployment.
 
 ## 7. Cost
 
-Expected ~$58/month in us-central1 (node ~$49, boot disk ~$5, PVCs ~$0.4,
-external IP ~$3.65, AR/egress/logging ~$1). The $73 GKE control-plane fee is
-covered by the $74.40 monthly credit for one zonal Standard cluster. Worst case
-without the credit is ~$131/month. No Cloud SQL/NAT/LB/static IP. See
+Expected ~$58/month in us-central1 (node ~$49, boot disk ~$5, RabbitMQ PVC
+~$0.2, external IP ~$3.65, AR/egress/logging ~$1) plus Neon branch compute and
+object-storage usage in the existing Neon account. The $73 GKE control-plane fee
+is covered by the $74.40 monthly credit for one zonal Standard cluster. Worst
+case without the credit is ~$131/month. No Cloud SQL/NAT/LB/static IP. See
 [gke-migration/cost-estimation.md](gke-migration/cost-estimation.md).
 
 ## 8. Teardown and audit
@@ -184,11 +204,17 @@ budget, Secret Manager secret and Artifact Registry images; pass
 `make gke-audit` lists what remains. Deleting the cluster alone does **not**
 guarantee every disk/secret/image is gone.
 
+Teardown does **not** touch Neon. The `gke-dev` branch, its `swiftdrop_gke`
+database and the `swiftdrop-gke-proofs` bucket persist (and keep their usage
+cost) until you delete them in Neon. Delete the branch-scoped credential and
+bucket first if they are no longer needed, then the branch.
+
 ## 9. Production evolution (not implemented)
 
 - Regional GKE Standard + multiple nodes/topology spread + PDB.
-- Cloud SQL PostgreSQL with automated backups/PITR; managed or HA RabbitMQ.
-- Object storage for proofs (Neon/S3-compatible; no GCS adapter today).
+- Managed PostgreSQL with backups/PITR (Neon already provides this); managed or
+  HA RabbitMQ.
+- Object storage is already used (Neon), with a provider-neutral adapter.
 - Secret Manager CSI/External Secrets with Workload Identity (already used).
 - GKE Gateway/GCE Ingress + managed certificate + Cloud DNS + static IP.
 - Private nodes + Cloud NAT, Cloud Armor/WAF, VPC-SC, audit logging.

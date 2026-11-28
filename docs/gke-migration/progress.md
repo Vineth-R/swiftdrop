@@ -28,10 +28,13 @@
   HBONE workloads with SPIFFE identities (`ztunnel-config certificates`).
 - **External Secrets Operator** 2.15.0 + Secret Manager; the `swiftdrop-secrets`
   Secret is generated from `swiftdrop-gke-env` and never stored in Git.
-- **In-cluster data services**: PostgreSQL 16, RabbitMQ 4.1, Mailpit; proof PVCs
-  on `standard-rwo`; no Cloud SQL, managed broker or object storage.
+- **Data**: a dedicated Neon branch (`gke-dev`) with its own `swiftdrop_gke`
+  database and `swiftdrop-gke-proofs` bucket; RabbitMQ 4.1 and Mailpit remain
+  in-cluster on `standard-rwo`. PostgreSQL and proofs survive cluster teardown.
 - **Egress**: default-deny with cluster DNS, internal CIDRs, kube-system,
-  istio-system and HTTPS for identity, merchant, webhook-worker and AI only.
+  istio-system; HTTPS for identity, merchant, webhook-worker, AI and parcel;
+  SMTP 587 for the three senders; PostgreSQL 5432 for every DB client and the
+  migration Job.
 - **Migrations**: pre-sync release step (`scripts/gke/migrate.sh`) because a
   PostSync hook cannot run before `parcel` readiness on a fresh schema.
 

@@ -10,8 +10,9 @@
 - **Istio ambient mTLS** covers all `swiftdrop` workloads (HBONE + SPIFFE).
 - **NetworkPolicy**: default-deny ingress/egress; internal ranges, DNS,
   kube-system, istio-system, HBONE and probe SNAT are explicitly allowed;
-  internet HTTPS only for identity, merchant, webhook-worker and AI, plus SMTP
-  submission (587) only for identity, notification-worker and merchant.
+  internet HTTPS for identity, merchant, webhook-worker, AI and parcel (Neon
+  Object Storage); SMTP submission (587) for identity, notification-worker and
+  merchant; PostgreSQL (5432) for every database client and the migration Job.
 - **Secrets**: Secret Manager + External Secrets + Workload Identity. No secret
   values in Git or Helm values. ESO GSA has secret-scoped accessor; node SA has
   only Artifact Registry reader + GKE default node roles.

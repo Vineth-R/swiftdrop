@@ -308,13 +308,13 @@ Independently verified in `us-central1-a` on GKE `1.35.8-gke.1796000`:
 | --------- | ----------------------------------------------------------------------------------------- |
 | Cluster   | `swiftdrop-gke`, 1 × e2-standard-2, Ready; isolated kubeconfig                            |
 | Delivery  | Argo CD `Synced/Healthy/Succeeded`; commit→sync→rollout→Git revert verified               |
-| Workloads | 11 Deployments + 2 StatefulSets Ready; migration Job Complete; PVCs Bound                 |
-| Secrets   | Secret Manager → ESO ExternalSecret `Ready=True`; 23 keys; no secrets in Git              |
+| Workloads | 11 Deployments + 1 StatefulSet (RabbitMQ) Ready; migration Job Complete; PVC Bound        |
+| Secrets   | Secret Manager → ESO ExternalSecret `Ready=True`; 24 keys; no secrets in Git              |
 | Mesh      | Istio ambient 1.31.3; all pods HBONE; SPIFFE certificates valid                           |
 | Smoke     | 21/21, including real Gemini reply, WebSocket, external SMTP acceptance, cross-origin 403 |
-| Workflow  | 19/19, including proofs from the PD and merchant sync to DELIVERED                        |
-| Egress    | web→internet blocked; merchant→internet and Gemini allowed                                |
-| Recovery  | pod recreation, SIGTERM exit 0, RabbitMQ/PostgreSQL restart, data 9→9                     |
+| Workflow  | 19/19, including proofs in Neon Object Storage and merchant sync to DELIVERED             |
+| Egress    | web→internet blocked; merchant/identity/AI HTTPS, SMTP and PostgreSQL allowed             |
+| Recovery  | pod recreation, SIGTERM exit 0, RabbitMQ restart, Neon reconnect                          |
 | Scaling   | web 1→2→1; gateway 200                                                                    |
 | Exposure  | no public application Service/LB; private port-forward only                               |
 | Budget    | $100/month with 10 × $10 alerts                                                           |
