@@ -690,3 +690,10 @@ helmTest:
 
 # Optional lightweight metrics-server chart is not bundled: k3s and GKE provide
 # metrics APIs. Keep observability out of the default local deployment.
+
+# Public GKE Gateway API entry (GKE only; disabled for local clusters).
+gatewayAPI:
+  enabled: false
+  hostname: ""
+  staticIPName: ""
+  certMap: ""

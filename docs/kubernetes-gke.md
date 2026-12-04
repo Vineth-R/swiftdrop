@@ -2,8 +2,8 @@
 
 **Status:** deployed and verified in `us-central1-a` (2026-11-28).
 **Scope:** one-zone GKE Standard development cluster with a dedicated Neon
-PostgreSQL branch and Neon Object Storage, in-cluster RabbitMQ/Mailpit, private
-access, Istio ambient mTLS, Secret Manager, and Argo CD.
+PostgreSQL branch and Neon Object Storage, in-cluster RabbitMQ/Mailpit, public
+HTTPS through GKE Gateway API, Istio ambient mTLS, Secret Manager, and Argo CD.
 **Not production-ready:** no managed/HA RabbitMQ, public TLS/domain, cluster
 HA, shared realtime/AI state, or WAF. PostgreSQL durability/backups come from
 Neon.
@@ -83,6 +83,19 @@ deployment. Demo data is seeded separately after migrations (see below).
 
 ## 4. Access
 
+Public HTTPS:
+
+```
+https://136.68.239.84.sslip.io
+```
+
+This is a static global IP (`swiftdrop-gke-gw`) exposed through GKE Gateway
+API (`gke-l7-global-external-managed`) with an active Certificate Manager
+certificate for the `sslip.io` hostname. The app gateway remains a private
+ClusterIP service behind the Gateway.
+
+Local port-forward remains available:
+
 ```sh
 export KUBECONFIG="$HOME/.kube/swiftdrop-gke"
 kubectl -n swiftdrop port-forward svc/swiftdrop-gateway 18080:8080
@@ -131,6 +144,7 @@ uploads them from `.env`); the redirect URI is plain Helm configuration in
 redirect URI on the OAuth client. With the documented port-forward it is:
 
 ```
+https://136.68.239.84.sslip.io/api/v1/auth/google/callback
 http://localhost:18080/api/v1/auth/google/callback
 ```
 
@@ -152,7 +166,8 @@ ExternalSecret sync and restart the identity deployment.
   notification-worker and merchant; PostgreSQL (5432) to every database client
   and the migration Job.
 - Control plane authorized to the operator IP only. The ISP address is dynamic;
-  update the allow-list when it changes.
+  update the allow-list when it changes. The public application entry is the
+  GKE Gateway, not the control-plane IP.
 - Secret Manager + External Secrets + Workload Identity; no secrets in Git.
 - No public application Service, ingress, load balancer, static IP or Cloud NAT.
 
