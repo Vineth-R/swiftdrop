@@ -471,7 +471,7 @@ k8s-cluster-delete:
 # Cloud mutations require the explicit authorization recorded in
 # docs/gke-migration/authorization-record.md.
 
-.PHONY: help-gke gke-preflight gke-plan gke-apis gke-provision gke-network gke-identity gke-cluster gke-secrets gke-bootstrap gke-build gke-images gke-migrate gke-deploy gke-upgrade gke-status gke-logs gke-validate gke-test gke-stability gke-audit gke-cost gke-cleanup-plan gke-cleanup
+.PHONY: help-gke gke-preflight gke-plan gke-apis gke-provision gke-network gke-identity gke-cluster gke-secrets gke-bootstrap gke-build gke-images gke-migrate gke-deploy gke-upgrade gke-status gke-logs gke-validate gke-test gke-stability gke-audit gke-cost gke-cleanup-plan gke-cleanup gke-teardown-audit
 
 help-gke:
 	@echo "  make gke-preflight   read-only gcloud/project/cluster checks"
@@ -490,7 +490,8 @@ help-gke:
 	@echo "  make gke-audit       inventory resources and flag leftovers"
 	@echo "  make gke-cost        inventory + cost estimate"
 	@echo "  make gke-cleanup-plan print teardown boundaries"
-	@echo "  make gke-cleanup     destroy the approved resources (CONFIRM_DELETE=swiftdrop-gke)"
+	@echo "  make gke-cleanup     destroy approved resources (CONFIRM_DELETE=swiftdrop-gke)"
+	@echo "  make gke-teardown-audit audited inventory/destroy -> GCS audit bucket"
 
 gke-preflight:
 	./scripts/gke/preflight.sh
@@ -591,3 +592,6 @@ gke-cleanup-plan:
 
 gke-cleanup:
 	./scripts/gke/teardown.sh
+
+gke-teardown-audit:
+	./scripts/gke/teardown-audit.sh
