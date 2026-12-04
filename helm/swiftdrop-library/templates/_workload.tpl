@@ -136,6 +136,8 @@ Usage: include "swiftdrop.deployment" (dict "root" $ "component" "identity" "ser
 {{- $root := .root -}}
 {{- $name := .component -}}
 {{- $svc := .service -}}
+{{- $kind := .kind | default "Deployment" -}}
+{{- $isRollout := eq $kind "Rollout" -}}
 {{- $componentName := include "swiftdrop.componentName" (dict "root" $root "component" $name) -}}
 {{- $probes := $svc.probes | default dict -}}
 {{- $probeDefaults := $root.Values.global.probes -}}
@@ -143,8 +145,8 @@ Usage: include "swiftdrop.deployment" (dict "root" $ "component" "identity" "ser
 {{- $readiness := mergeOverwrite (deepCopy $probeDefaults.readiness) (get $probes "readiness" | default dict) -}}
 {{- $liveness := mergeOverwrite (deepCopy $probeDefaults.liveness) (get $probes "liveness" | default dict) -}}
 {{- $probesEnabled := $svc.probesEnabled | default true -}}
-apiVersion: apps/v1
-kind: Deployment
+apiVersion: {{ if $isRollout }}argoproj.io/v1alpha1{{ else }}apps/v1{{ end }}
+kind: {{ $kind }}
 metadata:
   name: {{ $componentName }}
   labels:
@@ -152,7 +154,29 @@ metadata:
 spec:
   replicas: {{ $svc.replicas | default 1 }}
   revisionHistoryLimit: {{ $root.Values.global.revisionHistoryLimit }}
-  {{- if $svc.strategy }}
+  {{- if $isRollout }}
+  strategy:
+    canary:
+      stableService: {{ $componentName }}
+      canaryService: {{ printf "%s-canary" $componentName }}
+      trafficRouting:
+        plugins:
+          argoproj-labs/gatewayAPI:
+            httpRoute: {{ printf "%s-public" (include "swiftdrop.fullname" $root) }}
+            namespace: {{ $root.Release.Namespace }}
+      steps:
+        - setWeight: 10
+        - pause: {duration: 60s}
+        - setWeight: 25
+        - pause: {duration: 60s}
+        - setWeight: 50
+        - pause: {duration: 60s}
+        - setWeight: 100
+      analysis:
+        templates:
+          - templateName: {{ printf "%s-gateway-health" (include "swiftdrop.fullname" $root) }}
+        startingStep: 1
+  {{- else if $svc.strategy }}
   strategy:
     {{- toYaml $svc.strategy | nindent 4 }}
   {{- else }}
