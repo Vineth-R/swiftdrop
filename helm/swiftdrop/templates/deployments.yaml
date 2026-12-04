@@ -1,0 +1,14 @@
+{{- range $name, $svc := .Values.services }}
+{{- if $svc.enabled }}
+---
+{{ include "swiftdrop.deployment" (dict "root" $ "component" $name "service" $svc) }}
+---
+{{ include "swiftdrop.service" (dict "root" $ "component" $name "service" $svc) }}
+{{- range $svc.volumes }}
+{{- if eq .type "pvc" }}
+---
+{{ include "swiftdrop.pvc" (dict "root" $ "component" $name "volume" .) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

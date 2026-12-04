@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: swiftdrop
+  labels:
+    app.kubernetes.io/part-of: swiftdrop
+    # Restricted Pod Security Standard. All workloads run as numeric non-root
+    # users, drop all capabilities, disable privilege escalation and use the
+    # RuntimeDefault seccomp profile. Exceptions must be documented.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-gateway-config" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "gateway") | nindent 4 }}
+data:
+  default.conf: |
+    {{- tpl (.Files.Get "files/nginx.conf") . | nindent 4 }}

@@ -1,5 +1,7 @@
 # SwiftDrop — Final Acceptance Report
 
+> **Kubernetes status note (2026-11-28):** this report predates the local k3d/Helm deployment. See [docs/kubernetes-status.md](../../kubernetes-status.md) and [docs/kubernetes.md](../../kubernetes.md) for the current state.
+
 **Date:** 2026-11-20
 **Final repository baseline:** `development` at
 `682205aa2856fd8f03721979d88a638e1313cd6a` (the PR #181 merge, which contains

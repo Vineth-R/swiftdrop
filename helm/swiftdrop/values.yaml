@@ -1,0 +1,692 @@
+# SwiftDrop Kubernetes defaults.
+#
+# This file contains no secrets. Local credentials are supplied through
+# helm/environments/values-local.yaml (gitignored when it contains secrets) or
+# through --set-file. Production uses an existing Secret managed outside Helm.
+#
+# Environment overlays live in helm/environments/.
+
+nameOverride: ""
+fullnameOverride: ""
+
+global:
+  # development | staging | production. Passed to every backend service, which
+  # refuses to start without it. Must stay explicit: never defaulted in code.
+  appEnv: development
+  logLevel: info
+
+  image:
+    # Local k3d registry. Override with the Artifact Registry path on GKE.
+    registry: k3d-swiftdrop-registry.localhost:5001
+    # Immutable tag supplied by the deployment script (git short SHA based).
+    tag: "dev-0000000"
+    pullPolicy: IfNotPresent
+  imagePullSecrets: []
+
+  revisionHistoryLimit: 3
+  # Let service endpoints remove a terminating pod before the process exits.
+  # Combined with maxUnavailable: 0 this keeps rolling updates request-safe.
+  preStopSleepSeconds: 5
+
+  frontendBaseUrl: http://localhost:8080
+  supportEmail: ""
+  cookie:
+    name: sd_access
+    secure: false
+    sameSite: lax
+  # Nginx is the edge and Traefik/GCLB sit in front of it, so forwarded headers
+  # must be trusted for pod, service and (on GKE) VPC ranges.
+  httpTrustedProxies: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+
+  timeouts:
+    identity: 3s
+    pricing: 3s
+    parcel: 3s
+    merchant: 3s
+
+  database:
+    user: swiftdrop
+    name: swiftdrop
+    sslMode: disable
+    maxIdleConns: 2
+    connMaxLifetime: 30m
+    connMaxIdleTime: 5m
+    connectTimeout: 5s
+    # true when PostgreSQL is managed outside this chart (Cloud SQL, RDS). The
+    # postgres workload is then disabled and DATABASE_URL comes from the Secret.
+    external: false
+
+  rabbitmq:
+    user: swiftdrop
+    exchange: swiftdrop.events
+    prefetch: 10
+    handlerTimeout: 30s
+    maxRetries: 3
+    retryDelay: 30s
+    reconnectMin: 1s
+    reconnectMax: 30s
+    # true when the broker is managed outside this chart (Memorystore, Amazon MQ).
+    external: false
+
+  smtp:
+    # Empty host means "use the bundled Mailpit release service".
+    host: ""
+    port: 1025
+    user: ""
+    from: no-reply@swiftdrop.local
+    fromName: Swift Drop Support
+    replyTo: ""
+    secure: auto
+    # When true, the SMTP host/port/user/password/from/reply-to/secure and
+    # SUPPORT_EMAIL are read from the Kubernetes Secret instead of this
+    # ConfigMap. GKE uses this with Secret Manager to keep provider settings and
+    # personal addresses out of committed values.
+    fromSecret: false
+
+  storage:
+    # local | neon | minio | s3
+    provider: local
+    localDir: /home/app/proofs
+    bucket: delivery-proofs
+    region: us-east-1
+    endpoint: ""
+    usePathStyle: true
+    className: ""
+    # Quoted so Helm renders exact integers instead of scientific notation.
+    maxPerParcel: "20"
+    maxSizeBytes: "5242880"
+    presignedUrlTtlSeconds: "300"
+
+  # Restricted Pod Security Standard. Images run with numeric non-root users;
+  # components override the user/group where the upstream image requires it.
+  podSecurityContext:
+    runAsNonRoot: true
+    # Every first-party image (Go services and Next.js) uses uid 100 / gid 101.
+    # Components override this where the upstream image differs.
+    runAsUser: 100
+    runAsGroup: 101
+    fsGroup: 101
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+  initContainers:
+    # Bounded dependency waits. They replace Docker Compose's depends_on and
+    # never wait indefinitely: each loop fails after ~120s and the pod restarts.
+    tcpImage:
+      repository: busybox
+      tag: 1.37.0
+
+  probes:
+    startup:
+      periodSeconds: 2
+      timeoutSeconds: 2
+      failureThreshold: 45
+    readiness:
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 3
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+
+# External Secrets integration. When enabled, an ExternalSecret creates the
+# application Secret from Secret Manager (through a ClusterSecretStore managed by
+# the platform bootstrap). Used on GKE; disabled locally.
+externalSecrets:
+  enabled: false
+  secretStoreName: gcp-secret-manager
+  secretStoreKind: ClusterSecretStore
+  remoteSecretKey: swiftdrop-gke-env
+  refreshInterval: 1h
+
+# Runtime credentials. When create=false the chart uses existingSecret and does
+# not render any Secret. Keys expected in the existing Secret: DATABASE_URL,
+# RABBITMQ_URL, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, INTERNAL_TOKEN,
+# SMTP_PASSWORD, WEBHOOK_SECRET_KEY, WEBHOOK_SECRET_KEYS, GEMINI_API_KEY,
+# STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY.
+secrets:
+  create: true
+  existingSecret: ""
+  postgresPassword: ""
+  rabbitmqPassword: ""
+  jwtAccessSecret: ""
+  jwtRefreshSecret: ""
+  internalToken: ""
+  webhookSecretKey: ""
+  webhookSecretKeys: ""
+  smtpPassword: ""
+  geminiApiKey: ""
+  storageAccessKeyId: ""
+  storageSecretAccessKey: ""
+  googleClientId: ""
+  googleClientSecret: ""
+
+# ---------------------------------------------------------------------------
+# Application workloads (Go services, Next.js web, nginx gateway).
+# One entry = Deployment + Service (+ PVCs when volumes are declared).
+# ---------------------------------------------------------------------------
+services:
+  identity:
+    enabled: true
+    runtime: go
+    image:
+      repository: swiftdrop/identity
+    port: 8081
+    replicas: 1
+    needsDatabase: true
+    needsJWT: true
+    needsRefreshSecret: true
+    needsInternalToken: true
+    needsSMTP: true
+    env:
+      DB_MAX_OPEN_CONNS: "5"
+      ACCESS_TOKEN_TTL: 15m
+      REFRESH_TOKEN_TTL: 168h
+      OAUTH_STATE_TTL: 10m
+      PASSWORD_RESET_TOKEN_TTL: 30m
+      EMAIL_VERIFICATION_TOKEN_TTL: 30m
+      IDENTITY_TOKEN_RETENTION: 720h
+      IDENTITY_TOKEN_CLEANUP_INTERVAL: 24h
+      LOGIN_MAX_FAILURES: "5"
+      LOGIN_LOCKOUT_DURATION: 15m
+      # Optional Google sign-in also requires GOOGLE_CLIENT_ID and
+      # GOOGLE_CLIENT_SECRET. This value must exactly match an Authorized
+      # redirect URI on the OAuth client.
+      GOOGLE_REDIRECT_URI: http://localhost:8080/api/v1/auth/google/callback
+    secretEnv:
+      - GOOGLE_CLIENT_ID
+      - GOOGLE_CLIENT_SECRET
+    resources:
+      requests:
+        cpu: 25m
+        memory: 48Mi
+      limits:
+        cpu: 300m
+        memory: 192Mi
+
+  parcel:
+    enabled: true
+    runtime: go
+    image:
+      repository: swiftdrop/parcel
+    port: 8082
+    replicas: 1
+    needsDatabase: true
+    needsRabbitMQ: true
+    needsJWT: true
+    needsInternalToken: true
+    needsProofStorage: true
+    env:
+      DB_MAX_OPEN_CONNS: "8"
+    volumes:
+      # Mount the volume at the app home, exactly like Compose. The local proof
+      # adapter creates and owns /home/app/proofs inside it and tightens its
+      # mode; mounting the volume directly at the leaf would leave it owned by
+      # root and chmod would fail with EPERM.
+      - name: proofs
+        type: pvc
+        mountPath: /home/app
+        size: 1Gi
+    # The proof volume is RWO; never run two parcel pods against it.
+    strategy:
+      type: Recreate
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        cpu: 300m
+        memory: 256Mi
+
+  pricing:
+    enabled: true
+    runtime: go
+    image:
+      repository: swiftdrop/pricing
+    port: 8083
+    replicas: 1
+    needsDatabase: true
+    needsJWT: true
+    needsInternalToken: true
+    env:
+      DB_MAX_OPEN_CONNS: "5"
+    resources:
+      requests:
+        cpu: 25m
+        memory: 48Mi
+      limits:
+        cpu: 300m
+        memory: 192Mi
+
+  merchant:
+    enabled: true
+    runtime: go
+    image:
+      repository: swiftdrop/merchant
+    port: 8084
+    replicas: 1
+    needsDatabase: true
+    needsRabbitMQ: true
+    needsJWT: true
+    needsInternalToken: true
+    needsSMTP: true
+    terminationGracePeriodSeconds: 40
+    env:
+      DB_MAX_OPEN_CONNS: "5"
+      MERCHANT_SYNC_QUEUE: merchant.sync.queue
+      MERCHANT_SYNC_ROUTING_KEY: parcel.status_changed.v1
+      WEBHOOK_SECRET_KEY_ID: k1
+    secretEnv:
+      - WEBHOOK_SECRET_KEY
+      - WEBHOOK_SECRET_KEYS
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        cpu: 300m
+        memory: 224Mi
+
+  realtime:
+    enabled: true
+    runtime: go
+    image:
+      repository: swiftdrop/realtime
+    port: 8085
+    replicas: 1
+    needsDatabase: true
+    needsRabbitMQ: true
+    needsJWT: true
+    needsInternalToken: true
+    terminationGracePeriodSeconds: 40
+    env:
+      DB_MAX_OPEN_CONNS: "3"
+      REALTIME_QUEUE: realtime.parcel.status_changed.v1
+      REALTIME_ROUTING_KEY: parcel.status_changed.v1
+      REALTIME_ASSIGNED_QUEUE: realtime.parcel.assigned.v1
+      REALTIME_ASSIGNED_ROUTING_KEY: parcel.assigned.v1
+      REALTIME_SESSION_CHECK_INTERVAL: 1m
+      # Normalised in values-local / values-gke. Empty disables origin pinning.
+      REALTIME_ALLOWED_ORIGINS: ""
+    resources:
+      requests:
+        cpu: 20m
+        memory: 48Mi
+      limits:
+        cpu: 200m
+        memory: 160Mi
+
+  notification-worker:
+    enabled: true
+    runtime: go
+    image:
+      repository: swiftdrop/notification-worker
+    port: 8086
+    replicas: 1
+    needsDatabase: true
+    needsRabbitMQ: true
+    needsJWT: true
+    needsInternalToken: true
+    needsSMTP: true
+    terminationGracePeriodSeconds: 40
+    env:
+      DB_MAX_OPEN_CONNS: "4"
+      NOTIFICATION_QUEUE: notification.requested.v1
+      NOTIFICATION_ROUTING_KEY: notification.requested.v1
+      NOTIFICATION_PARCEL_CREATED_QUEUE: notification.parcel.created.v1
+      NOTIFICATION_PARCEL_CREATED_ROUTING_KEY: parcel.created.v1
+      NOTIFICATION_PARCEL_STATUS_QUEUE: notification.parcel.status_changed.v1
+      NOTIFICATION_PARCEL_STATUS_ROUTING_KEY: parcel.status_changed.v1
+      NOTIFICATION_PROCESSED_EVENTS_RETENTION: 720h
+      NOTIFICATION_PROCESSED_EVENTS_CLEANUP_INTERVAL: 24h
+      NOTIFICATION_LOG_RETENTION: 4320h
+      NOTIFICATION_LOG_CLEANUP_INTERVAL: 24h
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 192Mi
+
+  ai-assistant:
+    enabled: true
+    runtime: go
+    image:
+      repository: swiftdrop/ai-assistant
+    port: 8087
+    replicas: 1
+    needsJWT: true
+    terminationGracePeriodSeconds: 40
+    env:
+      AI_ENABLED: "true"
+      AI_PROVIDER: mock
+      AI_MODEL: gemini-3.5-flash
+      AI_TEMPERATURE: "0.2"
+      AI_MAX_OUTPUT_TOKENS: "1024"
+      AI_REQUEST_TIMEOUT: 15s
+      AI_TOOL_TIMEOUT: 5s
+      AI_TOTAL_TIMEOUT: 25s
+      AI_MAX_TOOL_ROUNDS: "3"
+      AI_MAX_TOOL_CALLS: "4"
+      AI_MAX_HISTORY_MESSAGES: "12"
+      AI_CONVERSATION_TTL: 30m
+      AI_CONVERSATION_MAX: "10000"
+      AI_CONVERSATION_MAX_MESSAGES: "40"
+      AI_RATE_LIMIT: "15"
+      AI_RATE_WINDOW: 1m
+      AI_MAX_CONCURRENT: "3"
+      AI_GUEST_COOKIE_NAME: sd_ai_guest
+    secretEnv:
+      - GEMINI_API_KEY
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 192Mi
+
+  webhook-worker:
+    enabled: true
+    runtime: go
+    image:
+      repository: swiftdrop/webhook-worker
+    port: 8088
+    replicas: 1
+    needsRabbitMQ: true
+    needsInternalToken: true
+    terminationGracePeriodSeconds: 40
+    env:
+      WEBHOOK_QUEUE: webhook.parcel.status_changed.v1
+      WEBHOOK_ROUTING_KEY: parcel.status_changed.v1
+      WEBHOOK_RETRY_DELAYS: ""
+    resources:
+      requests:
+        cpu: 20m
+        memory: 48Mi
+      limits:
+        cpu: 200m
+        memory: 160Mi
+
+  web:
+    enabled: true
+    runtime: node
+    image:
+      repository: swiftdrop/web
+    port: 3000
+    replicas: 1
+    # Next.js serves the app shell for unknown paths; use the same root
+    # endpoint as the Compose healthcheck instead of a misleading /health.
+    startupPath: /
+    readinessPath: /
+    livenessPath: /
+    env:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      NEXT_TELEMETRY_DISABLED: "1"
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 100
+      runAsGroup: 101
+      fsGroup: 101
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 384Mi
+
+  gateway:
+    enabled: true
+    runtime: nginx
+    image:
+      repository: nginxinc/nginx-unprivileged
+      # Third-party image pulled directly (not mirrored through the application
+      # image registry). Pin the tag explicitly.
+      tag: 1.27-alpine
+      external: true
+    port: 8080
+    replicas: 1
+    probesEnabled: true
+    startupPath: /nginx-health
+    readinessPath: /nginx-health
+    livenessPath: /nginx-health
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 101
+      runAsGroup: 101
+    env: {}
+    volumes:
+      - name: nginx-conf
+        type: configMap
+        mountPath: /etc/nginx/conf.d
+        configMap: gateway-config
+        readOnly: true
+      - name: nginx-cache
+        type: emptyDir
+        mountPath: /var/cache/nginx
+      - name: nginx-tmp
+        type: emptyDir
+        mountPath: /tmp
+    resources:
+      requests:
+        cpu: 20m
+        memory: 32Mi
+      limits:
+        cpu: 200m
+        memory: 96Mi
+
+# Infrastructure dependencies -------------------------------------------------
+postgres:
+  enabled: true
+  image:
+    repository: postgres
+    tag: 16-alpine
+    pullPolicy: IfNotPresent
+  port: 5432
+  replicas: 1
+  storage:
+    size: 2Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 750m
+      memory: 512Mi
+  args:
+    - "-c"
+    - "max_connections=80"
+    - "-c"
+    - "shared_buffers=128MB"
+    - "-c"
+    - "effective_cache_size=256MB"
+
+rabbitmq:
+  enabled: true
+  image:
+    repository: rabbitmq
+    tag: 4.1-management-alpine
+    pullPolicy: IfNotPresent
+  port: 5672
+  managementPort: 15672
+  replicas: 1
+  storage:
+    size: 1Gi
+    storageClass: ""
+  # RabbitMQ 4.1 rejects the legacy RABBITMQ_VM_MEMORY_HIGH_WATERMARK environment
+  # variable, so the watermark is provided through a config file instead.
+  config: |
+    vm_memory_high_watermark.relative = 0.55
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 750m
+      memory: 640Mi
+
+mailpit:
+  enabled: true
+  image:
+    repository: axllent/mailpit
+    tag: v1.27
+    pullPolicy: IfNotPresent
+  smtpPort: 1025
+  httpPort: 8025
+  resources:
+    requests:
+      cpu: 10m
+      memory: 24Mi
+    limits:
+      cpu: 100m
+      memory: 96Mi
+
+# Database migrations (Helm post-install/post-upgrade hook) --------------------
+migrations:
+  enabled: true
+  image:
+    repository: swiftdrop/migrations
+  backoffLimit: 10
+  activeDeadlineSeconds: 600
+  resources:
+    requests:
+      cpu: 20m
+      memory: 32Mi
+    limits:
+      cpu: 200m
+      memory: 96Mi
+
+# External routing -------------------------------------------------------------
+ingress:
+  enabled: true
+  className: traefik
+  annotations: {}
+  # Empty host matches any host, which is what a local k3d gateway needs.
+  host: ""
+  path: /
+  pathType: Prefix
+  tls: []
+
+# Network policies: default-deny ingress plus explicit allow lists.
+networkPolicy:
+  enabled: true
+  # Kubelet probes originate from the node network, not the pod network.
+  # Local k3d nodes live on the Docker bridge; GKE uses its node subnet.
+  probeCIDRs:
+    - 172.16.0.0/12
+  # Extra source ranges allowed to reach the gateway (for example the Google
+  # Front End ranges 130.211.0.0/22 and 35.191.0.0/16 on GKE).
+  ingressSourceCIDRs: []
+  # Ingress controller namespace (Traefik on k3d, gke-managed on GKE).
+  ingressControllerNamespace: kube-system
+  # Egress is denied by default in the application namespace. The rules below
+  # allow cluster DNS, same-namespace service traffic, the Istio control plane,
+  # and explicit outbound HTTPS for components that integrate with the internet.
+  egress:
+    enabled: true
+    # Internal ranges (pod, service and node networks) are always reachable;
+    # ingress policies still decide who may connect to a pod.
+    internalCIDRs:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+    # Additional DNS endpoints (for example GKE NodeLocal DNSCache).
+    dnsCIDRs: []
+    allowNamespaces:
+      - istio-system
+    # Components allowed TCP/443 to the internet. Keep this list minimal.
+    externalHTTPS: []
+    # Components allowed TCP/587 (SMTP submission) to the internet.
+    externalSMTP: []
+    # Components allowed TCP/5432 to an external PostgreSQL (Neon/Cloud SQL).
+    externalPostgres: []
+  # Allowed east-west ingress. Egress is intentionally unrestricted for now
+  # (external webhooks, SMTP, Gemini, DNS); egress policies are future hardening.
+  ingressRules:
+    identity:
+      - gateway
+      - parcel
+      - pricing
+      - merchant
+      - realtime
+      - notification-worker
+      - ai-assistant
+    pricing:
+      - gateway
+      - parcel
+      - merchant
+      - ai-assistant
+    parcel:
+      - gateway
+      - merchant
+      - notification-worker
+      - webhook-worker
+      - ai-assistant
+    merchant:
+      - gateway
+      - identity
+      - notification-worker
+      - webhook-worker
+      - ai-assistant
+    realtime:
+      - gateway
+    notification-worker:
+      - gateway
+    ai-assistant:
+      - gateway
+    web:
+      - gateway
+    postgres:
+      - identity
+      - parcel
+      - pricing
+      - merchant
+      - realtime
+      - notification-worker
+      - migrations
+    rabbitmq:
+      - parcel
+      - merchant
+      - realtime
+      - notification-worker
+      - webhook-worker
+    mailpit:
+      - identity
+      - merchant
+      - notification-worker
+  extraEgress: []
+
+# Scaling / disruption ---------------------------------------------------------
+podDisruptionBudget:
+  enabled: false
+  minAvailable: 1
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+  targets:
+    - web
+
+helmTest:
+  enabled: true
+  image:
+    repository: curlimages/curl
+    tag: 8.10.1
+  timeoutSeconds: 90
+
+# Optional lightweight metrics-server chart is not bundled: k3s and GKE provide
+# metrics APIs. Keep observability out of the default local deployment.

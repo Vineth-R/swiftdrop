@@ -29,9 +29,10 @@ out-tsc
 *.log
 logs
 .DS_Store
-migrations
 contracts
 docs
 tests
-scripts
 infra/nginx
+# migrations/ and scripts/ stay in the context: the Kubernetes migration image
+# (infra/docker/migrations.Dockerfile) bakes them in. They are small and are
+# never copied into application images.

@@ -124,3 +124,6 @@ coverage-summary.md
 *.dump
 *.dump.sha256
 /swiftdrop-backups/
+
+# Kubernetes local-only generated artifacts
+helm/environments/values-local-secrets.yaml
