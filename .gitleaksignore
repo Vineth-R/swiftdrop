@@ -18,3 +18,4 @@
 # commit. Keep the allowlist to the exact historical fingerprint.
 4820749ebd393300916a80aa887807946493b88f:apps/web-e2e/src/webhook.spec.ts:generic-api-key:31
 a76b5c954c7e8e9d0bc6eb6df84d019c81bd648f:helm/swiftdrop/values.yaml:generic-api-key:296
+d9ba172d2c1da5ffb997b2c10bd8104941c8fbb4:helm/swiftdrop/values.yaml:generic-api-key:315
