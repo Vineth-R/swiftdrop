@@ -612,13 +612,6 @@ networkPolicy:
     externalSMTP: []
     # Components allowed TCP/5432 to an external PostgreSQL (Neon/Cloud SQL).
     externalPostgres: []
-  # Public GKE Gateway API entry (GKE only; disabled for local clusters).
-gatewayAPI:
-  enabled: false
-  hostname: ""
-  staticIPName: ""
-  certMap: ""
-
   # Allowed east-west ingress. Egress is intentionally unrestricted for now
   # (external webhooks, SMTP, Gemini, DNS); egress policies are future hardening.
   ingressRules:
@@ -697,3 +690,10 @@ helmTest:
 
 # Optional lightweight metrics-server chart is not bundled: k3s and GKE provide
 # metrics APIs. Keep observability out of the default local deployment.
+
+# Public GKE Gateway API entry (GKE only; disabled for local clusters).
+gatewayAPI:
+  enabled: false
+  hostname: ""
+  staticIPName: ""
+  certMap: ""
