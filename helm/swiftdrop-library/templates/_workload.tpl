@@ -362,6 +362,7 @@ spec:
       port: {{ $svcService.port | default $svc.port }}
       targetPort: http
       protocol: TCP
+      appProtocol: {{ $svcService.appProtocol | default "http" }}
   selector:
     {{- include "swiftdrop.selectorLabels" (dict "root" $root "component" $name) | nindent 4 }}
 {{- end -}}
