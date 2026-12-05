@@ -203,23 +203,25 @@ export function ChatPanel({ onClose }: ChatPanelProps) {
                 I answer questions about SwiftDrop. I cannot help with other
                 topics.
               </p>
-              <p className="text-caption text-text-muted">
-                You can ask as a guest.{' '}
-                <Link
-                  href="/login"
-                  className="underline decoration-line underline-offset-2 hover:text-text"
-                >
-                  Sign in
-                </Link>{' '}
-                or{' '}
-                <Link
-                  href="/register"
-                  className="underline decoration-line underline-offset-2 hover:text-text"
-                >
-                  create an account
-                </Link>{' '}
-                to see your own deliveries.
-              </p>
+              {role === null ? (
+                <p className="text-caption text-text-muted">
+                  You can ask as a guest.{' '}
+                  <Link
+                    href="/login"
+                    className="underline decoration-line underline-offset-2 hover:text-text"
+                  >
+                    Sign in
+                  </Link>{' '}
+                  or{' '}
+                  <Link
+                    href="/register"
+                    className="underline decoration-line underline-offset-2 hover:text-text"
+                  >
+                    create an account
+                  </Link>{' '}
+                  to see your own deliveries.
+                </p>
+              ) : null}
             </div>
             <SuggestedQuestions
               role={role}

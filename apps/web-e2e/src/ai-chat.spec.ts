@@ -890,3 +890,20 @@ test.describe('SwiftDrop Delivery Assistant widget', () => {
     await expect(launcher(page)).toBeFocused();
   });
 });
+
+test('the guest sign-in hint is only for people who are not signed in', async ({
+  page,
+}) => {
+  await mockApi(page, {});
+  await page.goto('/track');
+  await openAssistant(page);
+  await expect(panel(page)).toContainText('You can ask as a guest.');
+
+  await signInAs(page, 'CUSTOMER', { 'GET /parcels': ok([]) });
+  await page.goto('/profile');
+  await openAssistant(page);
+  await expect(
+    panel(page).getByRole('list', { name: 'Suggested questions' }),
+  ).toBeVisible();
+  await expect(panel(page)).not.toContainText('You can ask as a guest.');
+});

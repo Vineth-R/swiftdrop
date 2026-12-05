@@ -168,8 +168,11 @@ function ParcelDetail({ id }: { id: string }) {
                   { label: 'Description', value: parcel.description },
                   {
                     label: 'Courier',
+                    // A courier may have no phone number on file.
                     value: parcel.courier
-                      ? `${parcel.courier.fullName} · ${parcel.courier.phone}`
+                      ? [parcel.courier.fullName, parcel.courier.phone]
+                          .filter(Boolean)
+                          .join(' · ')
                       : 'Not assigned yet',
                   },
                 ]}

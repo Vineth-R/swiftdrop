@@ -29,6 +29,7 @@ import {
 } from '../ui/pagination';
 import { Select } from '../ui/select';
 import { StatusChip } from '../ui/status-chip';
+import { placeLine } from './place-line';
 
 type StatusFilter = '' | CompletedDeliveryStatus;
 
@@ -66,9 +67,8 @@ const columns: DataTableColumn<CourierDelivery>[] = [
     header: 'Destination',
     cell: (delivery) => (
       <span className="block break-all text-body">
-        {[delivery.dropoffAddress?.trim(), delivery.dropoffCity?.trim()]
-          .filter(Boolean)
-          .join(', ') || 'Not provided'}
+        {placeLine(delivery.dropoffAddress, delivery.dropoffCity) ||
+          'Not provided'}
       </span>
     ),
   },

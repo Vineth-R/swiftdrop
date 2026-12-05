@@ -19,6 +19,7 @@ const delivery = {
   trackingNumber: 'SDTODAY001',
   status: 'OUT_FOR_DELIVERY',
   pickupAddress: '10 Test Road, Colombo',
+  pickupCity: 'Colombo',
   dropoffAddress: '45 Lake Drive',
   dropoffCity: 'Kandy',
   recipientName: 'Nimali Perera',
@@ -1054,4 +1055,27 @@ test('keeps the redesigned detail usable at phone and desktop widths', async ({
       page.getByRole('heading', { level: 2, name: heading, exact: true }),
     ).toBeVisible();
   }
+});
+
+test('the pickup address names its city, without repeating it', async ({
+  page,
+}) => {
+  await signInAs(page, 'COURIER', {
+    [listEndpoint]: pageOf([
+      { ...delivery, pickupAddress: '1 Temple Road', pickupCity: 'Galle' },
+    ]),
+    [`GET /courier/deliveries/${parcelId}`]: ok({
+      ...detail,
+      pickupAddress: '10 Test Road, Colombo',
+      pickupCity: 'Colombo',
+    }),
+  });
+  await page.goto('/dashboard');
+  await expect(page.getByText('1 Temple Road, Galle')).toBeVisible();
+
+  await page.goto(`/deliveries/${parcelId}`);
+  await expect(
+    page.getByText('10 Test Road, Colombo', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText('Colombo, Colombo')).toHaveCount(0);
 });

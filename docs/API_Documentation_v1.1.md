@@ -2514,6 +2514,8 @@ Response 200:
 
                "pickupAddress": "12 Temple Road, Nugegoda",
 
+               "pickupCity": "Colombo",
+
                "dropoffAddress": "45 Lake Drive",
 
                "dropoffCity": "Kandy",
