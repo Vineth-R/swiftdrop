@@ -93,9 +93,62 @@ test('a parcel the customer creates shows on the public tracking page', async ({
   await page.getByRole('textbox').fill(trackingNumber);
   await page.getByRole('button', { name: 'Track', exact: true }).click();
 
-  await expect(page).toHaveURL(new RegExp(`/track\\?number=${trackingNumber}`));
+  await expect(page).toHaveURL(new RegExp(`/track/${trackingNumber}$`));
   await expect(page.getByText('CREATED', { exact: true })).toBeVisible();
   await expect(
     page.getByRole('list', { name: 'Status history' }),
+  ).toBeVisible();
+
+  // The exact link a notification sends opens directly, with no search step,
+  // and still works after a hard refresh.
+  await page.goto(`/track/${trackingNumber}`);
+  await expect(page.getByText('CREATED', { exact: true })).toBeVisible();
+  await expect(page.getByText(route.from.name, { exact: true })).toBeVisible();
+  await expect(page.getByText(route.to.name, { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('list', { name: 'Status history' }),
+  ).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveValue(trackingNumber);
+
+  await page.reload();
+  await expect(page.getByText('CREATED', { exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveValue(trackingNumber);
+
+  // The public projection reaches the browser through the gateway, and it
+  // carries only the allowlisted fields: never the sender or recipient.
+  const publicLookup = await request.get(`/api/v1/tracking/${trackingNumber}`);
+  expect(publicLookup.ok()).toBeTruthy();
+  const publicData = (
+    (await publicLookup.json()) as {
+      data: Record<string, unknown>;
+    }
+  ).data;
+  expect(Object.keys(publicData).sort()).toEqual([
+    'dropoffCity',
+    'lastUpdatedAt',
+    'pickupCity',
+    'status',
+    'timeline',
+    'trackingNumber',
+  ]);
+  expect(JSON.stringify(publicData)).not.toContain('Test Sender');
+  expect(JSON.stringify(publicData)).not.toContain('Test Recipient');
+  expect(JSON.stringify(publicData)).not.toContain('12 Test Lane');
+  expect(JSON.stringify(publicData)).not.toContain('+94771234567');
+  await expect(page.locator('body')).not.toContainText(
+    /Test Sender|Test Recipient|12 Test Lane|94771234567/,
+  );
+
+  // An unknown number gets the friendly not-found state, not the app 404.
+  await page.goto('/track/SDK00000000');
+  await expect(
+    page.getByRole('heading', { name: 'No parcel with that number' }),
+  ).toBeVisible();
+
+  // A malformed number is refused in the form before any lookup.
+  await page.goto('/track/nonsense');
+  await expect(page.getByText('Check the number.')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Track a parcel' }),
   ).toBeVisible();
 });

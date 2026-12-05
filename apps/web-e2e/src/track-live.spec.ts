@@ -74,7 +74,7 @@ test.describe('live updates on /track', () => {
   test('a status change appears without a refresh', async ({ page }) => {
     await mockApi(page, { [KEY]: ok(tracking) });
     const server = await liveServer(page);
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
 
     await expect(live(page)).toBeVisible();
     expect(server.subscribed).toContain(NUMBER);
@@ -103,7 +103,7 @@ test.describe('live updates on /track', () => {
       },
     });
     await liveServer(page);
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(page.getByText('DELIVERED', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Refreshing' })).toHaveCount(
       0,
@@ -115,7 +115,7 @@ test.describe('live updates on /track', () => {
   }) => {
     await mockApi(page, { [KEY]: ok(tracking) });
     const server = await liveServer(page);
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(live(page)).toBeVisible();
 
     // The other parcel gets a status and a time that would win if it leaked:
@@ -154,7 +154,7 @@ test.describe('live updates on /track', () => {
   }) => {
     await mockApi(page, { [KEY]: ok(tracking) });
     const server = await liveServer(page);
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(live(page)).toBeVisible();
 
     server.send(
@@ -197,7 +197,7 @@ test.describe('live updates on /track', () => {
       });
     });
     const server = await liveServer(page);
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(live(page)).toBeVisible();
 
     server.send(update());
@@ -233,7 +233,7 @@ test.describe('live updates on /track', () => {
       if (armed && response.url().includes(`/tracking/${NUMBER}`)) answered?.();
     });
     const server = await liveServer(page);
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(live(page)).toBeVisible();
 
     server.send(update());
@@ -259,7 +259,7 @@ test.describe('live updates on /track', () => {
   test('private text in a socket message never appears', async ({ page }) => {
     await mockApi(page, { [KEY]: ok(tracking) });
     const server = await liveServer(page);
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(live(page)).toBeVisible();
 
     server.send(
@@ -289,7 +289,7 @@ test.describe('live updates on /track', () => {
   }) => {
     await mockApi(page, { [KEY]: ok(tracking) });
     const server = await liveServer(page);
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(live(page)).toBeVisible();
 
     server.close(1011);
@@ -305,7 +305,7 @@ test.describe('live updates on /track', () => {
   }) => {
     await mockApi(page, { [KEY]: ok(tracking) });
     const server = await liveServer(page);
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(live(page)).toBeVisible();
 
     server.close(4403);
