@@ -697,3 +697,7 @@ gatewayAPI:
   hostname: ""
   staticIPName: ""
   certMap: ""
+  # Public proxy ranges, besides the private ones, whose X-Forwarded-For the
+  # nginx gateway trusts. Set it behind a public load balancer, or visitors
+  # appear to come from the balancer's own addresses.
+  trustedProxies: []

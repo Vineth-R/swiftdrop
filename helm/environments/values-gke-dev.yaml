@@ -180,6 +180,14 @@ gatewayAPI:
   hostname: 136.68.239.84.sslip.io
   staticIPName: swiftdrop-gke-gw
   certMap: swiftdrop-cert-map
+  # The load balancer connects from Google's front-end ranges and sends
+  # X-Forwarded-For as "<visitor>,<load balancer address>". Trusting both lets
+  # the gateway find the visitor's address, which the per-address rate limits
+  # use. The last entry is the static address behind staticIPName.
+  trustedProxies:
+    - 130.211.0.0/22
+    - 35.191.0.0/16
+    - 136.68.239.84/32
 
 networkPolicy:
   enabled: true
