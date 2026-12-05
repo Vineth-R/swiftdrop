@@ -1,6 +1,7 @@
 package seed
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -72,6 +73,27 @@ func TestDemoParcelsCoverEveryStatus(t *testing.T) {
 	for _, status := range want {
 		if !seen[status] {
 			t.Errorf("demo parcels do not cover %s", status)
+		}
+	}
+}
+
+// Public tracking accepts SDK or SDN followed by eight letters or digits, so
+// every demo number has to have that shape.
+func TestDemoTrackingNumbersCanBeTracked(t *testing.T) {
+	shape := regexp.MustCompile(`^SD[KN][A-Z0-9]{8}$`)
+	for _, prefix := range []string{"SDK", "SDKDEMO", "SDKDEMO123"} {
+		for position := 1; position <= len(demoParcels); position++ {
+			if number := trackingNumber(prefix, position); !shape.MatchString(number) {
+				t.Errorf("trackingNumber(%q, %d) = %q", prefix, position, number)
+			}
+		}
+	}
+	if got := trackingNumber(defaultTrackingPrefix, 1); got != "SDKDEMO0001" {
+		t.Errorf("first default number = %q", got)
+	}
+	for _, prefix := range []string{"", "DEMO", "SDNDEMO", "SDKDEMO1234", "SDK-DEMO"} {
+		if validTrackingPrefix(prefix) {
+			t.Errorf("prefix %q was accepted", prefix)
 		}
 	}
 }
