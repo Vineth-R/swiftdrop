@@ -17,7 +17,7 @@ global:
   image:
     registry: us-central1-docker.pkg.dev/sharp-maker-516018-j7
     # Replaced by the release script/Argo CD commit with an immutable tag.
-    tag: "gke-8b7b92a"
+    tag: "gke-6cd74a5"
     pullPolicy: IfNotPresent
   # Public HTTPS entry through the GKE Gateway API.
   frontendBaseUrl: https://136.68.239.84.sslip.io
