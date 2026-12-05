@@ -247,6 +247,8 @@ test.describe('merchant orders', () => {
     await expect(page.getByText('CREATED').first()).toBeVisible();
     await expect(page.getByText('PICKED UP')).toBeVisible();
     await expect(page.getByText('IN TRANSIT').first()).toBeVisible();
+    // Sri Lanka time, written the same way as every other date in the product.
+    await expect(page.getByText('4 Nov 2026, 13:30')).toBeVisible();
   });
 
   test('a pending merchant sees the approval notice and no orders request', async ({

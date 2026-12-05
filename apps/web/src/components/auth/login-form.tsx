@@ -249,6 +249,11 @@ export function LoginForm() {
       <GoogleButton href={googleLoginUrl(next || DEFAULT_AUTH_ROUTE)}>
         Continue with Google
       </GoogleButton>
+      <div className="flex justify-center">
+        <ButtonLink href="/track" variant="link">
+          Track a parcel
+        </ButtonLink>
+      </div>
     </>
   );
 }

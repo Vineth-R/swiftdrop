@@ -508,6 +508,47 @@ test.describe('M6 Dispatcher screens', () => {
       });
     }
 
+    test('filters parcels by a courier chosen by name', async ({ page }) => {
+      const { calls } = await signInAs(page, 'DISPATCHER', {
+        'GET /admin/parcels': pageOf([sampleAdminParcel]),
+        'GET /couriers/': ok([sampleCourier, sampleCourier2]),
+      });
+
+      await page.goto('/parcels');
+      await page
+        .locator('#filter-courier-id')
+        .selectOption({ label: sampleCourier2.fullName });
+
+      await expect
+        .poll(() =>
+          calls
+            .filter((c) => c.key.startsWith('GET /admin/parcels'))
+            .map((c) => new URL(c.url).searchParams.get('courierId'))
+            .at(-1),
+        )
+        .toBe(sampleCourier2.id);
+    });
+
+    test('keeps the parcel list when couriers cannot be loaded', async ({
+      page,
+    }) => {
+      await signInAs(page, 'DISPATCHER', {
+        'GET /admin/parcels': pageOf([sampleAdminParcel]),
+        'GET /couriers/': fail(500, 'INTERNAL_ERROR'),
+      });
+
+      await page.goto('/parcels');
+
+      await expect(
+        page.getByText('Couriers could not be loaded.'),
+      ).toBeVisible();
+      await expect(
+        parcelsTable(page)
+          .getByRole('row')
+          .filter({ hasText: sampleAdminParcel.trackingNumber }),
+      ).toBeVisible();
+    });
+
     test('filters parcels by tracking number and status', async ({ page }) => {
       const { calls } = await signInAs(page, 'DISPATCHER', {
         'GET /admin/parcels': pageOf([sampleAdminParcel]),
