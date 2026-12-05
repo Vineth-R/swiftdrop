@@ -755,10 +755,10 @@ func TestMigrationVersionFiles(t *testing.T) {
 
 	// Each service has its own migration version table, so versions are unique
 	// per service directory rather than across the whole repository.
-	if len(services["parcel"]) != 8 {
-		t.Errorf("parcel migration version count = %d; want 8", len(services["parcel"]))
+	if len(services["parcel"]) != 9 {
+		t.Errorf("parcel migration version count = %d; want 9", len(services["parcel"]))
 	}
-	for _, version := range []string{"000001", "000002", "000003", "000004", "000005", "000006", "000007", "000008"} {
+	for _, version := range []string{"000001", "000002", "000003", "000004", "000005", "000006", "000007", "000008", "000009"} {
 		if services["parcel"][version] == nil {
 			t.Errorf("parcel migration %s is missing", version)
 		}
@@ -844,8 +844,8 @@ func TestMigrationVersionFiles(t *testing.T) {
 		versions = append(versions, version)
 	}
 	sort.Strings(versions)
-	if strings.Join(versions, ",") != "000001,000002,000003,000004,000005,000006,000007,000008" {
-		t.Errorf("parcel versions = %v; want [000001 000002 000003 000004 000005 000006 000007 000008]", versions)
+	if strings.Join(versions, ",") != "000001,000002,000003,000004,000005,000006,000007,000008,000009" {
+		t.Errorf("parcel versions = %v; want [000001 000002 000003 000004 000005 000006 000007 000008 000009]", versions)
 	}
 }
 

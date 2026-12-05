@@ -51,7 +51,7 @@ WITH checks(check_name, expected, actual) AS (
   UNION ALL
   SELECT 'pricing migration', 2, version FROM public.pricing_schema_migrations
   UNION ALL
-  SELECT 'parcel migration', 8, version FROM public.parcel_schema_migrations
+  SELECT 'parcel migration', 9, version FROM public.parcel_schema_migrations
   UNION ALL
   SELECT 'merchant migration', 11, version FROM public.merchant_schema_migrations
   UNION ALL

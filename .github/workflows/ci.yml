@@ -650,7 +650,7 @@ jobs:
             case "$service" in
               identity) expected=6 ;;
               pricing) expected=2 ;;
-              parcel) expected=8 ;;
+              parcel) expected=9 ;;
               merchant) expected=11 ;;
               notification) expected=3 ;;
               *) echo "::error::unexpected migration service ${service}"; exit 1 ;;
