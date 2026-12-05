@@ -188,6 +188,9 @@ gatewayAPI:
     - 130.211.0.0/22
     - 35.191.0.0/16
     - 136.68.239.84/32
+  # Send visitors who arrive over plain HTTP to HTTPS, and tell browsers to
+  # stay there for a day.
+  httpsRedirect: true
 
 networkPolicy:
   enabled: true

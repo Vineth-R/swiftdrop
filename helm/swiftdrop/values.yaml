@@ -701,3 +701,6 @@ gatewayAPI:
   # nginx gateway trusts. Set it behind a public load balancer, or visitors
   # appear to come from the balancer's own addresses.
   trustedProxies: []
+  # Redirect plain HTTP arriving through the public load balancer to
+  # https://<hostname> and send HSTS on HTTPS answers.
+  httpsRedirect: false
