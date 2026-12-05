@@ -32,6 +32,7 @@ import {
   TerminalState,
 } from './delivery-actions';
 import { deliveryProgress, isActionable } from './delivery-progress';
+import { placeLine } from './place-line';
 
 type DetailState =
   | { status: 'loading' }
@@ -163,14 +164,15 @@ function CourierDeliveryDetailContent({ parcelId }: { parcelId: string }) {
             items={[
               { label: 'Sender', value: delivery.senderName },
               { label: 'Sender phone', value: delivery.senderPhone },
-              { label: 'Pickup address', value: delivery.pickupAddress },
+              {
+                label: 'Pickup address',
+                value: placeLine(delivery.pickupAddress, delivery.pickupCity),
+              },
               { label: 'Recipient', value: delivery.recipientName },
               { label: 'Recipient phone', value: delivery.recipientPhone },
               {
                 label: 'Drop-off address',
-                value: [delivery.dropoffAddress, delivery.dropoffCity]
-                  .filter((value): value is string => Boolean(value?.trim()))
-                  .join(', '),
+                value: placeLine(delivery.dropoffAddress, delivery.dropoffCity),
               },
             ]}
           />
