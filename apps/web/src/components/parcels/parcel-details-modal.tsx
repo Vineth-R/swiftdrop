@@ -279,8 +279,11 @@ export function ParcelDetailsModal({
                   { label: 'Description', value: parcel.description },
                   {
                     label: 'Assigned courier',
+                    // A courier may have no phone number on file.
                     value: parcel.courier
-                      ? `${parcel.courier.fullName} · ${parcel.courier.phone}`
+                      ? [parcel.courier.fullName, parcel.courier.phone]
+                          .filter(Boolean)
+                          .join(' · ')
                       : 'Not assigned yet',
                   },
                 ]}

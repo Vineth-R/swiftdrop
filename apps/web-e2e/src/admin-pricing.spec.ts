@@ -339,6 +339,21 @@ test.describe('admin pricing', () => {
   });
 
   test.describe('weight bands', () => {
+    test('lists bands from light to heavy, whatever order they were added', async ({
+      page,
+    }) => {
+      await open(page, {
+        'GET /admin/pricing/bands': list([
+          { ...band, id: 'heavy', minWeightKg: 10, maxWeightKg: 25 },
+          { ...band, id: 'light', minWeightKg: 0, maxWeightKg: 1 },
+          band,
+        ]),
+      });
+      await expect(
+        page.getByRole('table', { name: 'Weight bands' }).getByText(/^Over /),
+      ).toHaveText(['Over 0.00 kg', 'Over 1.00 kg', 'Over 10.00 kg']);
+    });
+
     test('shows weights and charges in mono, with units', async ({ page }) => {
       await open(page);
       const row = page.getByRole('row', { name: /1\.00 kg/ });

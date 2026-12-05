@@ -4,6 +4,7 @@ import { Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import { ApiError } from '@/lib/api';
+import { formatDateTime } from '@/lib/format';
 import {
   getMerchantOrder,
   getMerchantOrderReceipt,
@@ -195,10 +196,7 @@ export function MerchantOrderDetailView({ orderId }: { orderId: string }) {
                         dateTime={event.at}
                         className="font-mono text-caption text-text-muted"
                       >
-                        {new Date(event.at).toLocaleString('en-GB', {
-                          timeZone: 'Asia/Colombo',
-                        })}{' '}
-                        (Sri Lanka)
+                        {formatDateTime(event.at)}
                       </time>
                     </li>
                   ))}
