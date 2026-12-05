@@ -42,7 +42,7 @@ test.describe('public tracking at /track', () => {
     await field(page).fill(NUMBER);
     await track(page).click();
 
-    await expect(page).toHaveURL(`/track?number=${NUMBER}`);
+    await expect(page).toHaveURL(`/track/${NUMBER}`);
     await expect(page.getByText('IN TRANSIT', { exact: true })).toBeVisible();
     await expect(page.getByText('Colombo', { exact: true })).toBeVisible();
     await expect(page.getByText('Kandy', { exact: true })).toBeVisible();
@@ -62,7 +62,7 @@ test.describe('public tracking at /track', () => {
 
   test('a delivered parcel has nothing still to come', async ({ page }) => {
     await mockApi(page, { [KEY]: ok({ ...tracking, status: 'DELIVERED' }) });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(page.getByText('DELIVERED', { exact: true })).toBeVisible();
     await expect(page.getByText('Not yet reached')).toHaveCount(0);
     await expect(page.getByText('Final step')).toHaveCount(0);
@@ -79,7 +79,7 @@ test.describe('public tracking at /track', () => {
         ],
       }),
     });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(
       page.getByRole('list', { name: 'Status history' }).getByText('Failed'),
     ).toBeVisible();
@@ -90,7 +90,7 @@ test.describe('public tracking at /track', () => {
     page,
   }) => {
     await mockApi(page, { [KEY]: ok(tracking) });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(page.getByText('IN TRANSIT', { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByText('IN TRANSIT', { exact: true })).toBeVisible();
@@ -104,20 +104,54 @@ test.describe('public tracking at /track', () => {
     await page.goto('/track');
     await field(page).fill('  sdk7m2q9xp4 ');
     await track(page).click();
-    await expect(page).toHaveURL(`/track?number=${NUMBER}`);
+    await expect(page).toHaveURL(`/track/${NUMBER}`);
     await expect(field(page)).toHaveValue(NUMBER);
     await expect(page.getByText('IN TRANSIT', { exact: true })).toBeVisible();
 
-    await page.goto('/track?number=sdk7m2q9xp4');
+    await page.goto('/track/sdk7m2q9xp4');
     await expect(page.getByText('IN TRANSIT', { exact: true })).toBeVisible();
     expect(new Set(calls.map((call) => call.key))).toEqual(new Set([KEY]));
+  });
+
+  test('a direct tracking link opens on the public page without a session', async ({
+    page,
+  }) => {
+    const { calls } = await mockApi(page, { [KEY]: ok(tracking) });
+    await page.goto(`/track/${NUMBER}`);
+
+    // PublicLayout, not the signed-in app shell.
+    await expect(
+      page.getByRole('link', { name: 'SwiftDrop home' }),
+    ).toHaveAttribute('href', '/');
+    await expect(page.getByRole('link', { name: 'Log in' })).toHaveAttribute(
+      'href',
+      '/login',
+    );
+    await expect(
+      page.getByRole('navigation', { name: /main|primary/i }),
+    ).toHaveCount(0);
+
+    await expect(page).toHaveURL(`/track/${NUMBER}`);
+    await expect(page.getByText('IN TRANSIT', { exact: true })).toBeVisible();
+    await expect(field(page)).toHaveValue(NUMBER);
+    // The number in the path is the only lookup key; no session was requested.
+    expect(calls.map((call) => call.key)).toEqual([KEY]);
+  });
+
+  test('the older ?number= link still opens the same parcel', async ({
+    page,
+  }) => {
+    await mockApi(page, { [KEY]: ok(tracking) });
+    await page.goto(`/track?number=${NUMBER}`);
+    await expect(page.getByText('IN TRANSIT', { exact: true })).toBeVisible();
+    await expect(field(page)).toHaveValue(NUMBER);
   });
 
   test('loading shows a skeleton and blocks a second search', async ({
     page,
   }) => {
     await mockApi(page, { [KEY]: { ...ok(tracking), delayMs: 1500 } });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(page.getByText('Loading parcel details')).toBeAttached();
     await expect(page.getByRole('button', { name: 'Tracking' })).toBeDisabled();
     await expect(page.getByText('IN TRANSIT', { exact: true })).toBeVisible();
@@ -125,7 +159,7 @@ test.describe('public tracking at /track', () => {
 
   test('an unknown number says so', async ({ page }) => {
     await mockApi(page, { [KEY]: fail(404, 'TRACKING_NOT_FOUND') });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(
       page.getByRole('heading', { name: 'No parcel with that number' }),
     ).toBeVisible();
@@ -165,7 +199,19 @@ test.describe('public tracking at /track', () => {
     });
   }
 
-  test('a bad number in a link is refused with no call', async ({ page }) => {
+  test('a bad number in a path is refused with no call', async ({ page }) => {
+    const { calls } = await mockApi(page, {});
+    await page.goto('/track/nonsense');
+    await expect(page.getByText('Check the number.')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Track a parcel' }),
+    ).toBeVisible();
+    expect(calls).toEqual([]);
+  });
+
+  test('a bad number in the older query link is refused with no call', async ({
+    page,
+  }) => {
     const { calls } = await mockApi(page, {});
     await page.goto('/track?number=nonsense');
     await expect(page.getByText('Check the number.')).toBeVisible();
@@ -178,7 +224,7 @@ test.describe('public tracking at /track', () => {
         details: [{ field: 'trackingNumber', issue: 'invalid' }],
       }),
     });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(page.getByText('Check the number.')).toBeVisible();
     await expect(page.locator('body')).not.toContainText(SERVER_WORDS);
   });
@@ -187,7 +233,7 @@ test.describe('public tracking at /track', () => {
     page,
   }) => {
     await mockApi(page, { [KEY]: fail(422, 'VALIDATION_ERROR') });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(page.getByText('Something broke on our side')).toBeVisible();
     await expect(page.getByText('Check the number.')).toHaveCount(0);
   });
@@ -198,7 +244,7 @@ test.describe('public tracking at /track', () => {
     await mockApi(page, {
       [KEY]: fail(429, 'RATE_LIMITED', { headers: { 'Retry-After': '30' } }),
     });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(
       page.getByText('Too many attempts from this device'),
     ).toBeVisible();
@@ -214,7 +260,7 @@ test.describe('public tracking at /track', () => {
     await mockApi(page, {
       [KEY]: () => (isDown ? fail(500, 'INTERNAL_ERROR') : ok(tracking)),
     });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(page.getByText('Something broke on our side')).toBeVisible();
     await expect(page.getByText('Reference')).toBeVisible();
     await expect(page.locator('body')).not.toContainText(SERVER_WORDS);
@@ -227,7 +273,7 @@ test.describe('public tracking at /track', () => {
 
   test('no connection says so', async ({ page }) => {
     await page.route(`**/api/v1/tracking/**`, (route) => route.abort());
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(page.getByText('We could not reach SwiftDrop')).toBeVisible();
   });
 
@@ -237,7 +283,7 @@ test.describe('public tracking at /track', () => {
       [KEY]: ok(tracking),
       [`GET /tracking/${other}`]: fail(404, 'TRACKING_NOT_FOUND'),
     });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(page.getByText('IN TRANSIT', { exact: true })).toBeVisible();
     await field(page).fill(other);
     await track(page).click();
@@ -254,7 +300,7 @@ test.describe('public tracking at /track', () => {
     const { calls } = await mockApi(page, {
       [KEY]: () => ({ ...ok({ ...tracking, status }), delayMs: 300 }),
     });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(page.getByText('IN TRANSIT', { exact: true })).toBeVisible();
 
     status = 'OUT_FOR_DELIVERY';
@@ -272,7 +318,7 @@ test.describe('public tracking at /track', () => {
 
   test('Refresh keeps what is being typed', async ({ page }) => {
     await mockApi(page, { [KEY]: ok(tracking) });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(page.getByText('IN TRANSIT', { exact: true })).toBeVisible();
     await field(page).fill('SDN1A2B');
     await page.getByRole('button', { name: 'Refresh' }).click();
@@ -283,7 +329,7 @@ test.describe('public tracking at /track', () => {
   test('Copy number copies it and says so', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await mockApi(page, { [KEY]: ok(tracking) });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await page.getByRole('button', { name: 'Copy number' }).click();
     await expect(page.getByText('Tracking number copied.')).toBeVisible();
     expect(await page.evaluate('navigator.clipboard.readText()')).toBe(NUMBER);
@@ -307,7 +353,7 @@ test.describe('public tracking at /track', () => {
         })),
       }),
     });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(page.getByText('IN TRANSIT', { exact: true })).toBeVisible();
     await expect(page.locator('body')).not.toContainText(
       /Nimal|Amali|\+94|Lake Drive|987\.65|Kegalle/,
@@ -327,14 +373,14 @@ test.describe('public tracking at /track', () => {
       [KEY]: ok(tracking),
       'GET /tracking/SDN1A2B3C4D': fail(404, 'TRACKING_NOT_FOUND'),
     });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     for (const name of ['Track', 'Copy number', 'Refresh']) {
       const box = await page
         .getByRole('button', { name, exact: true })
         .boundingBox();
       expect(box?.height, name).toBeGreaterThanOrEqual(44);
     }
-    await page.goto('/track?number=SDN1A2B3C4D');
+    await page.goto('/track/SDN1A2B3C4D');
     const clear = await page
       .getByRole('link', { name: 'Clear search' })
       .boundingBox();
@@ -345,7 +391,7 @@ test.describe('public tracking at /track', () => {
     page,
   }) => {
     await mockApi(page, { [KEY]: ok(tracking) });
-    await page.goto(`/track?number=${NUMBER}`);
+    await page.goto(`/track/${NUMBER}`);
     await expect(page.getByText('IN TRANSIT', { exact: true })).toBeVisible();
     await field(page).focus();
     for (const target of [
@@ -376,7 +422,7 @@ test.describe('public tracking at /track', () => {
       }) => {
         await page.setViewportSize({ width, height: 800 });
         await mockApi(page, { [KEY]: ok(tracking) });
-        await page.goto(`/track?number=${NUMBER}`);
+        await page.goto(`/track/${NUMBER}`);
         await page.getByRole('button', { name: theme }).click();
         await expect(
           page.getByText('IN TRANSIT', { exact: true }),

@@ -244,6 +244,25 @@ func TestCourierWorkflowDatabase(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// The courier needs the pickup city as well as the street, from both reads.
+		var pickupCity string
+		if err := pool.QueryRow(t.Context(), `SELECT pickup_city FROM parcel.parcels WHERE id=$1`, id).Scan(&pickupCity); err != nil {
+			t.Fatal(err)
+		}
+		listed, err := NewRepository(pool).List(t.Context(), Filter{CourierID: statusCourierID,
+			Start: time.Unix(0, 0), End: time.Now().Add(time.Hour), Page: 1, PageSize: 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		listedCity := ""
+		for _, item := range listed.Items {
+			if item.ID == id {
+				listedCity = item.PickupCity
+			}
+		}
+		if pickupCity == "" || detail.PickupCity != pickupCity || listedCity != pickupCity {
+			t.Fatalf("pickup city: stored %q, detail %q, list %q", pickupCity, detail.PickupCity, listedCity)
+		}
 		if len(detail.Proofs) != 2 || detail.Proofs[0].Kind != ProofKindPickup ||
 			detail.Proofs[1].Kind != ProofKindDelivery || detail.Proof == nil ||
 			detail.Proof.Kind != ProofKindDelivery {

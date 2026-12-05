@@ -19,6 +19,9 @@ type serviceMigrationCycle struct {
 	latestVersion int
 	priorVersion  int
 	latestPresent func(context.Context, *pgx.Conn) bool
+	// isDataOnly marks a latest migration that changes rows and no schema, so
+	// the object latestPresent looks for survives rolling it back.
+	isDataOnly bool
 }
 
 // TestAllServiceMigrationCycles runs the real golang-migrate CLI against one
@@ -47,7 +50,10 @@ func TestAllServiceMigrationCycles(t *testing.T) {
 			},
 		},
 		{
-			service: "parcel", latestVersion: 8, priorVersion: 7,
+			service: "parcel", latestVersion: 9, priorVersion: 8,
+			// 000009 renames demo rows; TestParcelDemoTrackingNumberMigration
+			// covers what it changes.
+			isDataOnly: true,
 			latestPresent: func(ctx context.Context, conn *pgx.Conn) bool {
 				return migrationColumnExists(t, ctx, conn, "parcel", "delivery_proofs", "proof_kind")
 			},
@@ -80,8 +86,8 @@ func TestAllServiceMigrationCycles(t *testing.T) {
 		t.Run(cycle.service+" down and reapply", func(t *testing.T) {
 			runMigrate(t, migrateBinary, databaseURL, cycle.service, "down")
 			assertMigrateVersion(t, migrateBinary, databaseURL, cycle.service, cycle.priorVersion)
-			if cycle.latestPresent(ctx, conn) {
-				t.Fatalf("%s latest schema object still exists after down", cycle.service)
+			if cycle.latestPresent(ctx, conn) != cycle.isDataOnly {
+				t.Fatalf("%s schema after down: latest object present = %t", cycle.service, !cycle.isDataOnly)
 			}
 
 			runMigrate(t, migrateBinary, databaseURL, cycle.service, "up")

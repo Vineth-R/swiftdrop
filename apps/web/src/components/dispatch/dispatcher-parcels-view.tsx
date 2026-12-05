@@ -5,8 +5,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   DISPATCH_PAGE_SIZE,
+  listCouriers,
   searchAllParcels,
   type AdminParcelItem,
+  type AvailableCourier,
 } from '../../lib/dispatch-api';
 import { formatDate, formatLkr } from '../../lib/format';
 import type { ParcelStatus } from '../../lib/tokens';
@@ -86,13 +88,27 @@ function DispatcherParcelsContent() {
   );
   const [selectedParcelId, setSelectedParcelId] = useState<string | null>(null);
 
+  // The courier filter offers names; the API still filters by ID. The list is
+  // only a convenience, so a failure leaves the rest of the screen working.
+  const [couriers, setCouriers] = useState<AvailableCourier[]>([]);
+  const [couriersFailed, setCouriersFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    listCouriers({ pageSize: 100 }, controller.signal)
+      .then(({ data }) => setCouriers(data))
+      .catch(() => {
+        if (!controller.signal.aborted) setCouriersFailed(true);
+      });
+    return () => controller.abort();
+  }, []);
+
   const load = useCallback(
     (page: number, signal: AbortSignal) =>
       searchAllParcels(
         {
           trackingNumber: trackingNumber.trim() || undefined,
           status: status || undefined,
-          courierId: courierId.trim() || undefined,
+          courierId: courierId || undefined,
           merchantId: merchantId.trim() || undefined,
           from: fromDate ? `${fromDate}T00:00:00Z` : undefined,
           to: toDate ? `${toDate}T23:59:59Z` : undefined,
@@ -322,7 +338,7 @@ function DispatcherParcelsContent() {
             <TextField
               id="search-tracking-number"
               label="Tracking number"
-              placeholder="e.g. SWD-12345678"
+              placeholder="e.g. SDK7M2Q9XP4"
               value={trackingNumber}
               onChange={(event) => {
                 setTrackingNumber(event.target.value);
@@ -345,10 +361,19 @@ function DispatcherParcelsContent() {
           </div>
 
           <div className="w-full sm:w-52">
-            <TextField
+            <Select
               id="filter-courier-id"
-              label="Courier ID"
-              placeholder="Filter by courier..."
+              label="Courier"
+              options={[
+                { value: '', label: 'All couriers' },
+                ...couriers.map((courier) => ({
+                  value: courier.id,
+                  label: courier.fullName,
+                })),
+              ]}
+              error={
+                couriersFailed ? 'Couriers could not be loaded.' : undefined
+              }
               value={courierId}
               onChange={(event) => {
                 setCourierId(event.target.value);
@@ -361,7 +386,8 @@ function DispatcherParcelsContent() {
             <TextField
               id="filter-merchant-id"
               label="Merchant ID"
-              placeholder="Filter by merchant..."
+              placeholder="Paste the full ID"
+              isMono
               value={merchantId}
               onChange={(event) => {
                 setMerchantId(event.target.value);

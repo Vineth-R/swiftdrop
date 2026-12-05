@@ -10,6 +10,8 @@ export type CourierDelivery = {
   trackingNumber: string;
   status: ParcelStatus;
   pickupAddress: string;
+  /** Absent while an older parcel service is still running during a deploy. */
+  pickupCity?: string | null;
   dropoffAddress?: string | null;
   dropoffCity?: string | null;
   recipientName?: string | null;

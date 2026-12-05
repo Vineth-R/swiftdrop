@@ -1,0 +1,146 @@
+{{- if .Values.postgres.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-postgres-init" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "postgres") | nindent 4 }}
+data:
+  # Mirrors infra/docker/postgres/init/01-schemas.sql. PostgreSQL runs files in
+  # /docker-entrypoint-initdb.d only when the data directory is empty.
+  01-schemas.sql: |
+    CREATE SCHEMA IF NOT EXISTS identity;
+    CREATE SCHEMA IF NOT EXISTS pricing;
+    CREATE SCHEMA IF NOT EXISTS parcel;
+    CREATE SCHEMA IF NOT EXISTS merchant;
+    CREATE SCHEMA IF NOT EXISTS notification;
+
+    CREATE OR REPLACE FUNCTION public.set_updated_at() RETURNS trigger AS $$
+    BEGIN
+      NEW.updated_at := now();
+      RETURN NEW;
+    END;
+    $$ LANGUAGE plpgsql;
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ printf "%s-postgres" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "postgres") | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: postgres
+      port: {{ .Values.postgres.port }}
+      targetPort: postgres
+      protocol: TCP
+  selector:
+    {{- include "swiftdrop.selectorLabels" (dict "root" . "component" "postgres") | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ printf "%s-postgres" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "postgres") | nindent 4 }}
+spec:
+  serviceName: {{ printf "%s-postgres" (include "swiftdrop.fullname" .) }}
+  replicas: {{ .Values.postgres.replicas }}
+  selector:
+    matchLabels:
+      {{- include "swiftdrop.selectorLabels" (dict "root" . "component" "postgres") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "swiftdrop.selectorLabels" (dict "root" . "component" "postgres") | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: {{ include "swiftdrop.image" (dict "root" . "repository" .Values.postgres.image.repository "tag" .Values.postgres.image.tag "digest" (.Values.postgres.image.digest | default "") "external" true) }}
+          imagePullPolicy: {{ .Values.postgres.image.pullPolicy }}
+          ports:
+            - name: postgres
+              containerPort: {{ .Values.postgres.port }}
+              protocol: TCP
+          env:
+            - name: POSTGRES_USER
+              value: {{ .Values.global.database.user | quote }}
+            - name: POSTGRES_DB
+              value: {{ .Values.global.database.name | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "swiftdrop.secretName" . }}
+                  key: POSTGRES_PASSWORD
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          args:
+            {{- toYaml .Values.postgres.args | nindent 12 }}
+          resources:
+            {{- toYaml .Values.postgres.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            # PostgreSQL writes unix sockets and lock files outside PGDATA.
+            readOnlyRootFilesystem: false
+          startupProbe:
+            exec:
+              command: ["pg_isready", "-q", "-U", {{ .Values.global.database.user | quote }}, "-d", {{ .Values.global.database.name | quote }}]
+            periodSeconds: 3
+            timeoutSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-q", "-U", {{ .Values.global.database.user | quote }}, "-d", {{ .Values.global.database.name | quote }}]
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-q", "-U", {{ .Values.global.database.user | quote }}]
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: dshm
+              mountPath: /dev/shm
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+      volumes:
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi
+        - name: init
+          configMap:
+            name: {{ printf "%s-postgres-init" (include "swiftdrop.fullname" .) }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        {{- if or .Values.postgres.storage.storageClass .Values.global.storage.className }}
+        storageClassName: {{ .Values.postgres.storage.storageClass | default .Values.global.storage.className }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.postgres.storage.size }}
+{{- end }}

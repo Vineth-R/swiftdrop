@@ -1,0 +1,234 @@
+# GKE development overlay.
+#
+# Purpose: a production-shaped but cost-minimal development deployment in
+# us-central1-a on one zonal GKE Standard node. PostgreSQL is a dedicated Neon
+# branch, proof storage is Neon Object Storage, and RabbitMQ/Mailpit stay
+# in-cluster. Access is private through kubectl port-forward; no load balancer,
+# public ingress, domain or TLS is provisioned.
+#
+# Secrets are pulled from Secret Manager by External Secrets into the
+# `swiftdrop-secrets` Kubernetes Secret. Never put secret values in Git.
+
+global:
+  # staging keeps production fail-closed validation for secrets while allowing
+  # the HTTP port-forward access used by this development deployment.
+  appEnv: staging
+  logLevel: info
+  image:
+    registry: us-central1-docker.pkg.dev/sharp-maker-516018-j7
+    # Replaced by the release script/Argo CD commit with an immutable tag.
+    tag: "gke-8b7b92a"
+    pullPolicy: IfNotPresent
+  # Public HTTPS entry through the GKE Gateway API.
+  frontendBaseUrl: https://136.68.239.84.sslip.io
+  cookie:
+    # Public HTTPS only; local Compose keeps secure=false.
+    secure: true
+    sameSite: lax
+  # Pod, service and node ranges in the dedicated VPC.
+  httpTrustedProxies: "10.0.0.0/8"
+  database:
+    sslMode: require
+    # PostgreSQL is the dedicated Neon `gke-dev` branch; DATABASE_URL and
+    # DATABASE_URL_DIRECT come from Secret Manager.
+    external: true
+  rabbitmq:
+    external: false
+  storage:
+    provider: neon
+    # Branch-scoped Neon Object Storage. Credentials come from Secret Manager.
+    endpoint: https://br-falling-voice-ben0wsgo.storage.c-9.us-east-2.aws.neon.tech
+    region: us-east-2
+    bucket: swiftdrop-gke-proofs
+    usePathStyle: true
+  smtp:
+    # External relay. The host and port are not personal; the sender, user,
+    # password and support address are supplied by Secret Manager
+    # (global.smtp.fromSecret).
+    host: smtp.gmail.com
+    port: 587
+    fromSecret: true
+  supportEmail: ""
+
+secrets:
+  create: false
+  existingSecret: swiftdrop-secrets
+
+externalSecrets:
+  enabled: true
+  secretStoreName: gcp-secret-manager
+  secretStoreKind: ClusterSecretStore
+  remoteSecretKey: swiftdrop-gke-env
+  refreshInterval: 1h
+
+postgres:
+  # PostgreSQL is external (Neon branch); no StatefulSet or PVC is created.
+  enabled: false
+
+rabbitmq:
+  enabled: true
+  image:
+    digest: sha256:474713004388f78230bfc9ab8e941b22704f285da890d6c28cdbb7bd7f97fa3e
+  storage:
+    size: 1Gi
+  resources:
+    requests:
+      cpu: 20m
+      memory: 256Mi
+
+mailpit:
+  enabled: true
+  image:
+    digest: sha256:e22dce5b36f93c77082e204a3942fb6b283b7896e057458400a4c88344c3df68
+  resources:
+    requests:
+      cpu: 5m
+      memory: 16Mi
+
+services:
+  identity:
+    replicas: 1
+    env:
+      # Must exactly match the Authorized redirect URI on the Google OAuth
+      # client and the port-forward used to reach the gateway.
+      GOOGLE_REDIRECT_URI: https://136.68.239.84.sslip.io/api/v1/auth/google/callback
+    resources:
+      requests:
+        cpu: 10m
+        memory: 40Mi
+  pricing:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 10m
+        memory: 40Mi
+  merchant:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 15m
+        memory: 48Mi
+  realtime:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+  notification-worker:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 10m
+        memory: 40Mi
+  ai-assistant:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 10m
+        memory: 48Mi
+    env:
+      AI_ENABLED: "true"
+      AI_PROVIDER: gemini
+  webhook-worker:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+  web:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 20m
+        memory: 64Mi
+  gateway:
+    # Argo Rollouts canary through the GKE Gateway API.
+    rollout:
+      enabled: true
+    image:
+      digest: sha256:65e3e85dbaed8ba248841d9d58a899b6197106c23cb0ff1a132b7bfe0547e4c0
+    replicas: 1
+    resources:
+      requests:
+        cpu: 10m
+        memory: 24Mi
+    service:
+      type: ClusterIP
+  parcel:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 15m
+        memory: 48Mi
+    # Proofs are stored in Neon Object Storage; override the chart default
+    # proof PVC so no volume is mounted and the pod can roll normally.
+    volumes: []
+    strategy:
+      type: RollingUpdate
+
+# Migrations are a release pre-sync step (scripts/gke/migrate.sh) because the
+# database is in-cluster: Argo CD's PostSync hook cannot run before the app is
+# healthy on a fresh schema.
+migrations:
+  enabled: false
+
+ingress:
+  enabled: false
+
+gatewayAPI:
+  enabled: true
+  hostname: 136.68.239.84.sslip.io
+  staticIPName: swiftdrop-gke-gw
+  certMap: swiftdrop-cert-map
+  # The load balancer connects from Google's front-end ranges and sends
+  # X-Forwarded-For as "<visitor>,<load balancer address>". Trusting both lets
+  # the gateway find the visitor's address, which the per-address rate limits
+  # use. The last entry is the static address behind staticIPName.
+  trustedProxies:
+    - 130.211.0.0/22
+    - 35.191.0.0/16
+    - 136.68.239.84/32
+  # Send visitors who arrive over plain HTTP to HTTPS, and tell browsers to
+  # stay there for a day.
+  httpsRedirect: true
+
+networkPolicy:
+  enabled: true
+  # The node subnet used by kubelet probes.
+  probeCIDRs:
+    - 10.10.0.0/20
+    # Istio ambient rewrites kubelet probe traffic to this link-local source.
+    - 169.254.7.127/32
+  ingressSourceCIDRs: []
+  egress:
+    enabled: true
+    # GKE NodeLocal DNSCache address; the in-cluster kube-dns service is
+    # already allowed through the kube-system namespace rule.
+    dnsCIDRs:
+      - 169.254.20.10/32
+    externalHTTPS:
+      - ai-assistant
+      - merchant
+      - webhook-worker
+      - identity
+      # Proof uploads and presigned downloads use Neon Object Storage.
+      - parcel
+    # PostgreSQL clients reach the Neon branch over TLS on 5432.
+    externalPostgres:
+      - identity
+      - parcel
+      - pricing
+      - merchant
+      - notification-worker
+      - realtime
+      - migrations
+    # SMTP submission for the three mail senders.
+    externalSMTP:
+      - identity
+      - notification-worker
+      - merchant
+
+autoscaling:
+  enabled: false
+podDisruptionBudget:
+  enabled: false

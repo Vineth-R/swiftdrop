@@ -1,0 +1,308 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "SwiftDrop Helm values",
+  "description": "Validated shape of the SwiftDrop umbrella chart values. Environment overlays must not introduce secrets into committed files.",
+  "type": "object",
+  "required": ["global", "services", "secrets", "postgres", "rabbitmq", "mailpit"],
+  "properties": {
+    "nameOverride": { "type": "string" },
+    "fullnameOverride": { "type": "string" },
+    "global": {
+      "type": "object",
+      "required": ["appEnv", "image", "frontendBaseUrl", "cookie", "database", "rabbitmq"],
+      "properties": {
+        "appEnv": {
+          "description": "Backend services refuse to start without an explicit valid value.",
+          "enum": ["development", "staging", "production"]
+        },
+        "logLevel": { "enum": ["debug", "info", "warn", "warning", "error"] },
+        "image": {
+          "type": "object",
+          "required": ["registry", "tag"],
+          "properties": {
+            "registry": { "type": "string", "minLength": 1 },
+            "tag": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Immutable image tag. Never latest."
+            },
+            "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] }
+          }
+        },
+        "imagePullSecrets": { "type": "array", "items": { "type": "object" } },
+        "frontendBaseUrl": { "type": "string", "minLength": 1 },
+        "supportEmail": { "type": "string" },
+        "cookie": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "secure": { "type": "boolean" },
+            "sameSite": { "enum": ["lax", "strict", "none"] }
+          }
+        },
+        "httpTrustedProxies": { "type": "string" },
+        "timeouts": { "type": "object" },
+        "database": {
+          "type": "object",
+          "required": ["user", "name", "sslMode"],
+          "properties": {
+            "user": { "type": "string", "minLength": 1 },
+            "name": { "type": "string", "minLength": 1 },
+            "sslMode": { "enum": ["disable", "require", "verify-ca", "verify-full"] },
+            "external": { "type": "boolean" }
+          }
+        },
+        "rabbitmq": {
+          "type": "object",
+          "required": ["user", "exchange"],
+          "properties": {
+            "user": { "type": "string", "minLength": 1 },
+            "exchange": { "type": "string", "minLength": 1 },
+            "external": { "type": "boolean" }
+          }
+        },
+        "smtp": { "type": "object" },
+        "storage": {
+          "type": "object",
+          "properties": {
+            "provider": { "enum": ["local", "neon", "minio", "s3"] },
+            "localDir": { "type": "string" },
+            "bucket": { "type": "string" },
+            "region": { "type": "string" },
+            "endpoint": { "type": "string" },
+            "className": { "type": "string" }
+          }
+        },
+        "podSecurityContext": { "type": "object" },
+        "containerSecurityContext": { "type": "object" },
+        "probes": { "type": "object" },
+        "revisionHistoryLimit": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "required": ["create"],
+      "properties": {
+        "create": { "type": "boolean" },
+        "existingSecret": { "type": "string" },
+        "postgresPassword": { "type": "string" },
+        "rabbitmqPassword": { "type": "string" },
+        "jwtAccessSecret": { "type": "string" },
+        "jwtRefreshSecret": { "type": "string" },
+        "internalToken": { "type": "string" },
+        "webhookSecretKey": { "type": "string" },
+        "webhookSecretKeys": { "type": "string" },
+        "smtpPassword": { "type": "string" },
+        "geminiApiKey": { "type": "string" },
+        "storageAccessKeyId": { "type": "string" },
+        "storageSecretAccessKey": { "type": "string" },
+        "googleClientId": { "type": "string" },
+        "googleClientSecret": { "type": "string" }
+      }
+    },
+    "services": {
+      "type": "object",
+      "required": [
+        "identity",
+        "parcel",
+        "pricing",
+        "merchant",
+        "realtime",
+        "notification-worker",
+        "ai-assistant",
+        "webhook-worker",
+        "web",
+        "gateway"
+      ],
+      "patternProperties": {
+        "^[a-z0-9-]+$": {
+          "type": "object",
+          "required": ["enabled", "port"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "runtime": { "enum": ["go", "node", "nginx"] },
+            "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+            "replicas": { "type": "integer", "minimum": 0 },
+            "needsDatabase": { "type": "boolean" },
+            "needsRabbitMQ": { "type": "boolean" },
+            "needsJWT": { "type": "boolean" },
+            "needsRefreshSecret": { "type": "boolean" },
+            "needsInternalToken": { "type": "boolean" },
+            "needsSMTP": { "type": "boolean" },
+            "needsProofStorage": { "type": "boolean" },
+            "image": {
+              "type": "object",
+              "required": ["repository"],
+              "properties": {
+                "repository": { "type": "string", "minLength": 1 },
+                "tag": { "type": "string" },
+                "external": { "type": "boolean" }
+              }
+            },
+            "env": {
+              "type": "object",
+              "additionalProperties": { "type": ["string", "number", "boolean"] }
+            },
+            "secretEnv": { "type": "array", "items": { "type": "string" } },
+            "resources": { "$ref": "#/definitions/resources" },
+            "volumes": { "type": "array", "items": { "type": "object" } },
+            "service": { "type": "object" },
+            "probes": { "type": "object" },
+            "probesEnabled": { "type": "boolean" },
+            "startupPath": { "type": "string" },
+            "readinessPath": { "type": "string" },
+            "livenessPath": { "type": "string" },
+            "terminationGracePeriodSeconds": { "type": "integer", "minimum": 0 },
+            "podSecurityContext": { "type": "object" },
+            "containerSecurityContext": { "type": "object" },
+            "strategy": { "type": "object" },
+            "podLabels": { "type": "object" },
+            "nodeSelector": { "type": "object" },
+            "tolerations": { "type": "array" },
+            "affinity": { "type": "object" }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "postgres": {
+      "type": "object",
+      "required": ["enabled", "image", "port"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": { "$ref": "#/definitions/image" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "replicas": { "type": "integer", "minimum": 1 },
+        "storage": { "type": "object" },
+        "resources": { "$ref": "#/definitions/resources" },
+        "args": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "rabbitmq": {
+      "type": "object",
+      "required": ["enabled", "image", "port", "managementPort"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": { "$ref": "#/definitions/image" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "managementPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "replicas": { "type": "integer", "minimum": 1 },
+        "storage": { "type": "object" },
+        "resources": { "$ref": "#/definitions/resources" },
+        "extraEnv": {
+          "type": "object",
+          "additionalProperties": { "type": ["string", "number", "boolean"] }
+        }
+      }
+    },
+    "mailpit": {
+      "type": "object",
+      "required": ["enabled", "image", "smtpPort", "httpPort"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": { "$ref": "#/definitions/image" },
+        "smtpPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "httpPort": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "resources": { "$ref": "#/definitions/resources" }
+      }
+    },
+    "migrations": {
+      "type": "object",
+      "required": ["enabled", "image"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": {
+          "type": "object",
+          "required": ["repository"],
+          "properties": {
+            "repository": { "type": "string", "minLength": 1 },
+            "tag": { "type": "string" }
+          }
+        },
+        "backoffLimit": { "type": "integer", "minimum": 0 },
+        "activeDeadlineSeconds": { "type": "integer", "minimum": 1 },
+        "resources": { "$ref": "#/definitions/resources" }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "required": ["enabled", "className"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "className": { "type": "string", "minLength": 1 },
+        "annotations": { "type": "object" },
+        "host": { "type": "string" },
+        "path": { "type": "string" },
+        "pathType": { "enum": ["Prefix", "Exact", "ImplementationSpecific"] },
+        "tls": { "type": "array" }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "probeCIDRs": { "type": "array", "items": { "type": "string" } },
+        "ingressSourceCIDRs": { "type": "array", "items": { "type": "string" } },
+        "ingressControllerNamespace": { "type": "string" },
+        "ingressRules": {
+          "type": "object",
+          "additionalProperties": { "type": "array", "items": { "type": "string" } }
+        },
+        "extraEgress": { "type": "array" }
+      }
+    },
+    "podDisruptionBudget": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "minAvailable": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "autoscaling": {
+      "type": "object",
+      "required": ["enabled"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "minReplicas": { "type": "integer", "minimum": 1 },
+        "maxReplicas": { "type": "integer", "minimum": 1 },
+        "targetCPUUtilizationPercentage": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "targets": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "helmTest": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "image": { "$ref": "#/definitions/image" },
+        "timeoutSeconds": { "type": "integer", "minimum": 1 }
+      }
+    }
+  },
+  "definitions": {
+    "image": {
+      "type": "object",
+      "required": ["repository", "tag"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string", "minLength": 1 },
+        "external": { "type": "boolean" },
+        "pullPolicy": { "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "requests": { "$ref": "#/definitions/resourceList" },
+        "limits": { "$ref": "#/definitions/resourceList" }
+      }
+    },
+    "resourceList": {
+      "type": "object",
+      "properties": {
+        "cpu": { "type": ["string", "number"] },
+        "memory": { "type": ["string", "number"] }
+      }
+    }
+  }
+}

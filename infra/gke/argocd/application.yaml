@@ -1,0 +1,35 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: swiftdrop
+  namespace: argocd
+  labels:
+    swiftdrop.io/managed: "true"
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Vineth-R/swiftdrop.git
+    targetRevision: gitops
+    path: helm/swiftdrop
+    helm:
+      releaseName: swiftdrop
+      valueFiles:
+        - ../../helm/environments/values-gke-dev.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: swiftdrop
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=false
+      - ApplyOutOfSyncOnly=true

@@ -1,0 +1,315 @@
+{{- if .Values.networkPolicy.enabled }}
+# Default deny all ingress. Every allowed path is declared explicitly below.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-default-deny-ingress" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+# Kubelet probes and port-forward traffic originate from the node.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-node-probes" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        {{- range .Values.networkPolicy.probeCIDRs }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+---
+# Ambient ztunnel forwards traffic to the destination on HBONE port 15008 and
+# the source ztunnel runs in istio-system. Kubernetes NetworkPolicy must allow
+# those paths. Intra-namespace isolation is still enforced: no other namespace
+# can reach the workloads.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-namespace-ingress" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-mesh-ingress" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-system
+---
+# The ingress controller may only reach the gateway.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-gateway" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "swiftdrop.selectorLabels" (dict "root" . "component" "gateway") | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressControllerNamespace }}
+        - podSelector:
+            matchLabels:
+              {{- include "swiftdrop.selectorLabels" (dict "root" . "component" "smoke-test") | nindent 14 }}
+        {{- range .Values.networkPolicy.ingressSourceCIDRs }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ .Values.services.gateway.port }}
+---
+{{- if .Values.networkPolicy.egress.enabled }}
+# Deny all egress; the rules below add back the required paths.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-default-deny-egress" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+---
+# Cluster DNS, the ingress controller/API server and kubelet probe replies all
+# live in the node/kube-system path. Keep this allowance explicit.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-node-egress" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+    - to:
+        {{- range .Values.networkPolicy.probeCIDRs }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+    {{- range .Values.networkPolicy.egress.internalCIDRs }}
+    - to:
+        - ipBlock:
+            cidr: {{ . }}
+    {{- end }}
+    {{- range .Values.networkPolicy.egress.dnsCIDRs }}
+    - to:
+        - ipBlock:
+            cidr: {{ . }}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    {{- end }}
+---
+# Same-namespace service traffic (Database, RabbitMQ, Mailpit, the gateway,
+# identity, pricing, parcel and merchant internal calls).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-namespace-egress" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector: {}
+---
+# Ambient mesh control-plane traffic (ztunnel/istiod).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-mesh-egress" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    {{- range .Values.networkPolicy.egress.allowNamespaces }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . }}
+    {{- end }}
+{{- range $component := .Values.networkPolicy.egress.externalHTTPS }}
+---
+# Outbound HTTPS for a component that calls an external API (Gemini, webhooks,
+# OAuth). NetworkPolicy cannot express FQDNs without an L7 firewall.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-egress-https-%s" (include "swiftdrop.fullname" $) $component | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" $ "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "swiftdrop.selectorLabels" (dict "root" $ "component" $component) | nindent 6 }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 443
+{{- end }}
+{{- range $component := .Values.networkPolicy.egress.externalSMTP }}
+---
+# Outbound SMTP submission for components that send mail through an external
+# relay. Only the submission port is opened; recipient MX delivery is not.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-egress-smtp-%s" (include "swiftdrop.fullname" $) $component | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" $ "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "swiftdrop.selectorLabels" (dict "root" $ "component" $component) | nindent 6 }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 587
+{{- end }}
+{{- range $component := .Values.networkPolicy.egress.externalPostgres }}
+---
+# Outbound PostgreSQL for components that use a managed database (Neon).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-egress-postgres-%s" (include "swiftdrop.fullname" $) $component | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" $ "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "swiftdrop.selectorLabels" (dict "root" $ "component" $component) | nindent 6 }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 192.168.0.0/16
+      ports:
+        - protocol: TCP
+          port: 5432
+{{- end }}
+{{- end }}
+{{- range $target, $sources := .Values.networkPolicy.ingressRules }}
+{{- $targetEnabled := true }}
+{{- if hasKey $.Values.services $target }}
+{{- $targetEnabled = (index $.Values.services $target).enabled }}
+{{- else if eq $target "postgres" }}
+{{- $targetEnabled = $.Values.postgres.enabled }}
+{{- else if eq $target "rabbitmq" }}
+{{- $targetEnabled = $.Values.rabbitmq.enabled }}
+{{- else if eq $target "mailpit" }}
+{{- $targetEnabled = $.Values.mailpit.enabled }}
+{{- end }}
+{{- if and $sources $targetEnabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-%s" (include "swiftdrop.fullname" $) $target | trunc 63 | trimSuffix "-" }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" $ "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "swiftdrop.selectorLabels" (dict "root" $ "component" $target) | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        {{- range $sources }}
+        - podSelector:
+            matchLabels:
+              {{- include "swiftdrop.selectorLabels" (dict "root" $ "component" .) | nindent 14 }}
+        {{- end }}
+      {{- if hasKey $.Values.services $target }}
+      ports:
+        - protocol: TCP
+          port: {{ (index $.Values.services $target).port }}
+      {{- else if eq $target "postgres" }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.postgres.port }}
+      {{- else if eq $target "rabbitmq" }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.rabbitmq.port }}
+      {{- else if eq $target "mailpit" }}
+      ports:
+        - protocol: TCP
+          port: {{ $.Values.mailpit.smtpPort }}
+      {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

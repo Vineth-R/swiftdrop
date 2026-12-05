@@ -18,7 +18,8 @@ RUN test -n "$SERVICE" \
 
 FROM alpine:3.22
 
-RUN addgroup -S app && adduser -S -G app app \
+RUN apk upgrade --no-cache \
+    && addgroup -S app && adduser -S -G app app \
     && apk add --no-cache ca-certificates tzdata
 
 COPY --from=build /out/service /usr/local/bin/service

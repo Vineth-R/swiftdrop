@@ -36,6 +36,7 @@ import {
 } from '../ui/pagination';
 import { Skeleton, SkeletonGroup } from '../ui/skeleton';
 import { StatusChip } from '../ui/status-chip';
+import { placeLine } from './place-line';
 
 type LoadState = { key: string } & (
   | { status: 'loading' }
@@ -203,9 +204,8 @@ function DeliverySkeleton() {
 }
 
 function DeliveryCard({ delivery }: { delivery: CourierDelivery }) {
-  const destination = [delivery.dropoffAddress, delivery.dropoffCity]
-    .filter((value): value is string => Boolean(value?.trim()))
-    .join(', ');
+  const pickup = placeLine(delivery.pickupAddress, delivery.pickupCity);
+  const destination = placeLine(delivery.dropoffAddress, delivery.dropoffCity);
   return (
     <Card className="gap-4">
       <CardHeader>
@@ -217,7 +217,7 @@ function DeliveryCard({ delivery }: { delivery: CourierDelivery }) {
       <CardContent>
         <KeyValueList
           items={[
-            { label: 'Pickup', value: delivery.pickupAddress },
+            { label: 'Pickup', value: pickup },
             { label: 'Drop-off', value: destination },
           ]}
         />

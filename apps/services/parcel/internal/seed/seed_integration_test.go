@@ -51,7 +51,7 @@ func TestRunCreatesSixStatusesAndIsIdempotent(t *testing.T) {
 	var count int
 	if err := fixture.Pool.QueryRow(ctx, `
 		SELECT count(DISTINCT status) FROM parcel.parcels
-		WHERE tracking_number LIKE 'SDKDEMO%'`).Scan(&count); err != nil {
+		WHERE tracking_number ~ '^SDKDEMO[0-9]{4}$'`).Scan(&count); err != nil {
 		t.Fatalf("count statuses: %v", err)
 	}
 	if count != 6 {

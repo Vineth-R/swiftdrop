@@ -37,6 +37,7 @@ type Delivery struct {
 	TrackingNumber string                  `json:"trackingNumber"`
 	Status         repository.ParcelStatus `json:"status"`
 	PickupAddress  string                  `json:"pickupAddress"`
+	PickupCity     string                  `json:"pickupCity"`
 	DropoffAddress string                  `json:"dropoffAddress"`
 	DropoffCity    string                  `json:"dropoffCity"`
 	RecipientName  string                  `json:"recipientName"`
@@ -157,7 +158,7 @@ func (r *Repository) List(ctx context.Context, filter Filter) (result Page, err 
 	}
 	args = append(args, filter.PageSize, int64(filter.Page-1)*int64(filter.PageSize))
 	rows, err := tx.Query(ctx, `SELECT p.id, p.tracking_number, p.status,
-		p.pickup_address, p.dropoff_address, p.dropoff_city, p.recipient_name,
+		p.pickup_address, p.pickup_city, p.dropoff_address, p.dropoff_city, p.recipient_name,
 		p.recipient_phone, p.weight_kg::double precision, a.assigned_at
 		FROM parcel.parcels p
 		LEFT JOIN parcel.parcel_assignments a ON a.parcel_id = p.id
@@ -172,7 +173,7 @@ func (r *Repository) List(ctx context.Context, filter Filter) (result Page, err 
 		var item Delivery
 		var assignedAt pgtype.Timestamptz
 		if err := rows.Scan(&item.ID, &item.TrackingNumber, &item.Status,
-			&item.PickupAddress, &item.DropoffAddress, &item.DropoffCity,
+			&item.PickupAddress, &item.PickupCity, &item.DropoffAddress, &item.DropoffCity,
 			&item.RecipientName, &item.RecipientPhone, &item.WeightKG, &assignedAt); err != nil {
 			return Page{}, fmt.Errorf("scan courier delivery: %w", err)
 		}
@@ -214,7 +215,8 @@ func (r *Repository) Detail(ctx context.Context, courierID, parcelID string) (re
 	}
 	result = Detail{
 		Delivery: Delivery{ID: p.ID, TrackingNumber: p.TrackingNumber, Status: p.Status,
-			PickupAddress: p.PickupAddress, DropoffAddress: p.DropoffAddress, DropoffCity: p.DropoffCity,
+			PickupAddress: p.PickupAddress, PickupCity: p.PickupCity,
+			DropoffAddress: p.DropoffAddress, DropoffCity: p.DropoffCity,
 			RecipientName: p.RecipientName, RecipientPhone: p.RecipientPhone, WeightKG: weight.Float64},
 		Description: p.Description, SizeCategory: p.SizeCategory, SenderName: p.SenderName,
 		SenderPhone: p.SenderPhone, History: make([]History, 0),

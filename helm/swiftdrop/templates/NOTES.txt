@@ -1,0 +1,38 @@
+SwiftDrop is installed as release {{ .Release.Name }} in namespace {{ .Release.Namespace }}.
+
+{{- if .Values.ingress.enabled }}
+
+Local access (k3d maps host port 8080 to the ingress controller):
+
+  open http://localhost:8080
+
+The gateway also exposes a static health endpoint:
+
+  curl -s http://localhost:8080/healthz
+
+{{- else }}
+
+Ingress is disabled. Port-forward the gateway:
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ printf "%s-gateway" (include "swiftdrop.fullname" .) }} 8080:{{ .Values.services.gateway.port }}
+
+{{- end }}
+
+Check readiness:
+
+  kubectl -n {{ .Release.Namespace }} get pods
+  kubectl -n {{ .Release.Namespace }} get jobs
+
+Run the bundled smoke test:
+
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}
+
+Mailpit UI (local email sink):
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ printf "%s-mailpit" (include "swiftdrop.fullname" .) }} 8025:{{ .Values.mailpit.httpPort }}
+
+RabbitMQ management UI:
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ printf "%s-rabbitmq" (include "swiftdrop.fullname" .) }} 15672:{{ .Values.rabbitmq.managementPort }}
+
+See docs/kubernetes.md for seeding, verification, troubleshooting and cleanup.

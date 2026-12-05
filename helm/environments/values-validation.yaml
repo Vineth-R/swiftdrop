@@ -1,0 +1,21 @@
+# Non-functional placeholder values used only for `helm lint` / `helm template`
+# and static schema validation. These are not credentials and are never deployed.
+secrets:
+  create: true
+  postgresPassword: validation-only
+  rabbitmqPassword: validation-only
+  jwtAccessSecret: validation-only-jwt-access-secret
+  jwtRefreshSecret: validation-only-jwt-refresh-secret
+  internalToken: validation-only-internal-token
+  webhookSecretKey: ""
+  webhookSecretKeys: ""
+  smtpPassword: ""
+  geminiApiKey: ""
+  storageAccessKeyId: ""
+  storageSecretAccessKey: ""
+  googleClientId: ""
+  googleClientSecret: ""
+
+global:
+  image:
+    tag: validation

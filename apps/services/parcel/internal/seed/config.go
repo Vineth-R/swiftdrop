@@ -14,7 +14,10 @@ import (
 
 const (
 	defaultTrackingPrefix = "SDKDEMO"
-	maxTrackingPrefixLen  = 12
+	// A tracking number is "SDK" and eight more characters. The prefix keeps at
+	// least one of them for the parcel's number.
+	trackingNumberLen    = 11
+	maxTrackingPrefixLen = trackingNumberLen - 1
 )
 
 // Config is the validated parcel demo-seed configuration.
@@ -62,8 +65,8 @@ func LoadConfig(loader sharedconfig.Loader) (Config, error) {
 	}
 
 	prefix := strings.ToUpper(strings.TrimSpace(loader.String("SEED_PARCEL_TRACKING_PREFIX", defaultTrackingPrefix)))
-	if prefix == "" || len(prefix) > maxTrackingPrefixLen || !validPrefix(prefix) {
-		return Config{}, fmt.Errorf("SEED_PARCEL_TRACKING_PREFIX must be 1 to %d letters or digits", maxTrackingPrefixLen)
+	if !validTrackingPrefix(prefix) {
+		return Config{}, fmt.Errorf("SEED_PARCEL_TRACKING_PREFIX must start with SDK and be at most %d letters or digits", maxTrackingPrefixLen)
 	}
 
 	allowRemote := strings.EqualFold(loader.String("ALLOW_REMOTE_SEED", ""), "1") ||
@@ -107,10 +110,22 @@ func (c Config) Validate() error {
 		c.CourierOneEmail == c.CourierTwoEmail {
 		return errors.New("demo seed emails must be distinct")
 	}
-	if len(c.TrackingPrefix) == 0 || len(c.TrackingPrefix) > maxTrackingPrefixLen || !validPrefix(c.TrackingPrefix) {
-		return fmt.Errorf("tracking prefix must be 1 to %d letters or digits", maxTrackingPrefixLen)
+	if !validTrackingPrefix(c.TrackingPrefix) {
+		return fmt.Errorf("tracking prefix must start with SDK and be at most %d letters or digits", maxTrackingPrefixLen)
 	}
 	return nil
+}
+
+// validTrackingPrefix reports whether prefix can start a customer parcel's
+// tracking number.
+func validTrackingPrefix(prefix string) bool {
+	return strings.HasPrefix(prefix, "SDK") && len(prefix) <= maxTrackingPrefixLen && validPrefix(prefix)
+}
+
+// trackingNumber is the number of the demo parcel at position (from 1): the
+// prefix, then the position padded to the length public tracking accepts.
+func trackingNumber(prefix string, position int) string {
+	return fmt.Sprintf("%s%0*d", prefix, trackingNumberLen-len(prefix), position)
 }
 
 // ValidateTarget refuses production and, by default, a non-local database.

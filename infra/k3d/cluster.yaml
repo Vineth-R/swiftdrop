@@ -1,0 +1,42 @@
+# Declarative k3d cluster for local SwiftDrop development.
+#
+#   k3d registry create swiftdrop-registry.localhost --port 5001
+#   k3d cluster create --config infra/k3d/cluster.yaml
+#
+# The registry is created separately because k3d's `registries.use` attaches it
+# to the cluster; the images are pushed to localhost:5001 and referenced inside
+# the cluster as k3d-swiftdrop-registry.localhost:5001/... .
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: swiftdrop
+servers: 1
+agents: 0
+# Pinned for reproducibility. GKE support is evaluated separately; every API
+# object in the chart is stable in 1.30+.
+image: rancher/k3s:v1.35.10-k3s1
+network: swiftdrop
+kubeAPI:
+  hostIP: 127.0.0.1
+  hostPort: "6550"
+ports:
+  - port: 8080:80
+    nodeFilters:
+      - loadbalancer
+registries:
+  use:
+    - k3d-swiftdrop-registry.localhost:5001
+options:
+  k3s:
+    extraArgs:
+      # Keep the footprint predictable on an 8 GiB laptop while retaining the
+      # metrics API for kubectl top and HPA validation.
+      - arg: "--kubelet-arg=eviction-hard=memory.available<150Mi"
+        nodeFilters:
+          - server:0
+      - arg: "--kubelet-arg=eviction-soft=memory.available<300Mi"
+        nodeFilters:
+          - server:0
+      - arg: "--kubelet-arg=eviction-soft-grace-period=memory.available=1m"
+        nodeFilters:
+          - server:0

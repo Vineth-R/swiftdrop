@@ -50,6 +50,8 @@ help:
 	@echo "  make coverage-merchant  enforce at least 60% merchant coverage with PostgreSQL tests"
 	@echo "  make email-preview  render every email to tmp/email-preview/index.html"
 	@echo "  make email-send-preview  send every email to Mailpit (http://localhost:8025)"
+	@echo ""
+	@echo "Kubernetes (k3d): run 'make help-k8s' (cluster, images, deploy, seed, test, cleanup)"
 
 project-name:
 	@config="$$($(COMPOSE) config 2>/dev/null)" || { \
@@ -356,3 +358,246 @@ check-routes:
 		exit 1; \
 	fi; \
 	BASE_URL="http://localhost:$$base" ./scripts/check-routes.sh
+
+# ==========================================
+# Kubernetes (k3d) local environment
+# ==========================================
+# The cluster, registry, images and release use the dedicated "swiftdrop"
+# names. Scripts refuse to run against any other kubectl context.
+
+K8S_CLUSTER ?= swiftdrop
+K8S_NAMESPACE ?= swiftdrop
+K8S_VALUES_VALIDATION ?= helm/environments/values-validation.yaml
+
+.PHONY: k8s-prereq k8s-cluster-create k8s-images k8s-secrets k8s-deploy k8s-upgrade k8s-seed k8s-status k8s-validate k8s-dry-run k8s-test k8s-verify k8s-smoke k8s-smoke-workflow k8s-stability k8s-resources k8s-logs k8s-cluster-delete
+
+help-k8s:
+	@echo "  make k8s-prereq        check local Kubernetes tooling"
+	@echo "  make k8s-cluster-create create/start the k3d cluster and registry"
+	@echo "  make k8s-images        build and push application images"
+	@echo "  make k8s-secrets       generate gitignored local secrets values from .env"
+	@echo "  make k8s-deploy        install/upgrade the Helm release"
+	@echo "  make k8s-upgrade       same as k8s-deploy (explicit upgrade path)"
+	@echo "  make k8s-seed          seed demo users, merchant and parcels"
+	@echo "  make k8s-validate      helm lint/template + schema/static validation"
+	@echo "  make k8s-dry-run       server-side dry-run against the cluster"
+	@echo "  make k8s-verify        automated acceptance checks"
+	@echo "  make k8s-smoke         end-to-end API/workflow smoke tests"
+	@echo "  make k8s-test          helm test + verify + smoke"
+	@echo "  make k8s-stability     run traffic and assert no failures/restarts (STABILITY_SECONDS=900)"
+	@echo "  make k8s-status        cluster and release status"
+	@echo "  make k8s-cluster-delete delete the cluster (CONFIRM_DELETE=swiftdrop)"
+
+k8s-prereq:
+	@missing=0; for cmd in docker k3d kubectl helm go node pnpm; do \
+		if ! command -v $$cmd >/dev/null 2>&1; then \
+			echo "missing: $$cmd" >&2; missing=1; \
+		fi; \
+	done; \
+	if [ "$$missing" -ne 0 ]; then echo "Install the missing tools, then retry." >&2; exit 1; fi; \
+	docker info >/dev/null 2>&1 || { echo "Docker is not running." >&2; exit 1; }; \
+	k3d version; helm version --short; kubectl version --client=true --output=yaml 2>/dev/null | sed -n 's/gitVersion: //p' | head -1; \
+	echo "prerequisites OK"
+
+k8s-cluster-create:
+	./scripts/k8s/cluster-create.sh
+
+k8s-images:
+	./scripts/k8s/images.sh all
+
+k8s-secrets:
+	./scripts/k8s/secrets.sh
+
+k8s-deploy:
+	./scripts/k8s/deploy.sh
+
+k8s-upgrade: k8s-deploy
+
+k8s-seed:
+	./scripts/k8s/seed.sh
+
+k8s-status:
+	./scripts/k8s/status.sh
+
+k8s-validate:
+	./scripts/k8s/check-gateway-parity.sh
+	helm dependency build helm/swiftdrop >/dev/null
+	helm lint helm/swiftdrop -f helm/environments/values-local.yaml -f $(K8S_VALUES_VALIDATION)
+	helm lint helm/swiftdrop -f helm/environments/values-gke.yaml
+	helm template swiftdrop helm/swiftdrop -n swiftdrop -f helm/environments/values-local.yaml -f $(K8S_VALUES_VALIDATION) >/dev/null
+	helm template swiftdrop helm/swiftdrop -n swiftdrop -f helm/environments/values-gke.yaml >/dev/null
+	@if command -v kubeconform >/dev/null 2>&1; then \
+		echo "validating rendered manifests with kubeconform"; \
+		helm template swiftdrop helm/swiftdrop -n swiftdrop -f helm/environments/values-local.yaml -f $(K8S_VALUES_VALIDATION) | kubeconform -strict -summary -kubernetes-version 1.35.0; \
+		helm template swiftdrop helm/swiftdrop -n swiftdrop -f helm/environments/values-gke.yaml | kubeconform -strict -summary -kubernetes-version 1.35.0; \
+	else \
+		echo "kubeconform not installed; skipping schema validation (brew install kubeconform)"; \
+	fi
+
+k8s-dry-run: k8s-validate
+	@kubectl create namespace swiftdrop-dryrun --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+	@helm template swiftdrop helm/swiftdrop -n swiftdrop-dryrun -f helm/environments/values-local.yaml -f $(K8S_VALUES_VALIDATION) | kubectl apply --dry-run=server -n swiftdrop-dryrun -f - >/dev/null
+	@kubectl delete namespace swiftdrop-dryrun --wait=false >/dev/null
+	@echo "server-side dry-run passed"
+
+k8s-verify:
+	./scripts/k8s/verify.sh
+
+k8s-smoke:
+	./scripts/k8s/smoke.sh
+
+k8s-test: k8s-verify k8s-smoke k8s-smoke-workflow
+	helm test swiftdrop -n $(K8S_NAMESPACE) --logs
+
+k8s-smoke-workflow:
+	./scripts/k8s/smoke-workflow.sh
+
+k8s-stability:
+	STABILITY_SECONDS=$(or $(STABILITY_SECONDS),900) ./scripts/k8s/stability.sh
+
+k8s-resources:
+	./scripts/k8s/resources.sh
+
+k8s-logs:
+	kubectl -n $(K8S_NAMESPACE) logs -l app.kubernetes.io/part-of=swiftdrop --all-containers --prefix --tail=100
+
+k8s-cluster-delete:
+	./scripts/k8s/cluster-delete.sh
+
+# ==========================================
+# GKE development environment
+# ==========================================
+# Provisioning is scoped to the approved project/cluster in scripts/gke/lib.sh.
+# Cloud mutations require the explicit authorization recorded in
+# docs/gke-migration/authorization-record.md.
+
+.PHONY: tofu-plan-gcp tofu-plan-neon help-gke gke-preflight gke-plan gke-apis gke-provision gke-network gke-identity gke-cluster gke-secrets gke-bootstrap gke-build gke-images gke-migrate gke-deploy gke-upgrade gke-status gke-logs gke-validate gke-test gke-stability gke-audit gke-cost gke-cleanup-plan gke-cleanup gke-teardown-audit
+
+help-gke:
+	@echo "  make gke-preflight   read-only gcloud/project/cluster checks"
+	@echo "  make gke-plan        print the approved architecture, resources and cost envelope"
+	@echo "  make gke-apis        enable the approved Google Cloud APIs"
+	@echo "  make gke-provision   APIs, network, identities, registry, cluster and Secret Manager"
+	@echo "  make gke-bootstrap   install/verify namespace, Istio ambient, ESO and Argo CD"
+	@echo "  make gke-build       build and push linux/amd64 images"
+	@echo "  make gke-migrate     run in-cluster migrations (pre-sync)"
+	@echo "  make gke-deploy      build, migrate, commit the immutable tag and wait for Argo CD"
+	@echo "  make gke-upgrade     alias for gke-deploy"
+	@echo "  make gke-status      cluster, Argo CD, workloads, services"
+	@echo "  make gke-validate    render + lint the GKE overlay and run kubeconform"
+	@echo "  make gke-test        private-access functional verification"
+	@echo "  make gke-stability   15-minute GKE stability observation"
+	@echo "  make gke-audit       inventory resources and flag leftovers"
+	@echo "  make gke-cost        inventory + cost estimate"
+	@echo "  make gke-cleanup-plan print teardown boundaries"
+	@echo "  make gke-cleanup     destroy approved resources (CONFIRM_DELETE=swiftdrop-gke)"
+	@echo "  make gke-teardown-audit audited inventory/destroy -> GCS audit bucket"
+
+tofu-plan-gcp:
+	cd infra/tofu/gcp && tofu init -input=false && tofu plan
+
+tofu-plan-neon:
+	set -a; . ./.env; set +a; cd infra/tofu/neon && tofu init -input=false && tofu plan
+
+gke-preflight:
+	./scripts/gke/preflight.sh
+
+gke-plan:
+	@echo "Project: sharp-maker-516018-j7 (billing account 012FFB-8BE5B9-C5B19E)"
+	@echo "Region/zone: us-central1 / us-central1-a"
+	@echo "Cluster: swiftdrop-gke, GKE Standard zonal, Stable channel, 1 x e2-standard-2 (2 vCPU/8 GiB), 50 GB pd-balanced"
+	@echo "Network: swiftdrop-vpc 10.10.0.0/20 (pods 10.20.0.0/14, services 10.24.0.0/20), public node, no NAT/LB"
+	@echo "Data: in-cluster PostgreSQL, RabbitMQ, Mailpit; proof PVC; no Cloud SQL/managed broker"
+	@echo "Platform: Istio ambient mTLS, Secret Manager + External Secrets, Argo CD"
+	@echo "Access: private kubectl port-forward only; no domain/TLS/public load balancer"
+	@echo "Cost: ~\$58/month in us-central1 (node ~\$49, disks ~\$5.5, AR/IP/logging ~\$5);"
+	@echo "      GKE control-plane fee ~\$73/month is offset by the \$74.40 free-tier credit."
+	@echo "Budget: \$100/month with alerts every \$10."
+
+gke-apis:
+	./scripts/gke/enable-apis.sh
+
+gke-network:
+	./scripts/gke/provision-network.sh
+
+gke-identity:
+	./scripts/gke/provision-identity.sh
+
+gke-cluster:
+	./scripts/gke/provision-cluster.sh
+
+gke-secrets:
+	./scripts/gke/secrets.sh
+
+gke-provision: gke-apis gke-network gke-identity gke-cluster gke-secrets
+	@echo "provisioning complete"
+
+gke-bootstrap:
+	./scripts/gke/bootstrap-addons.sh
+
+gke-build:
+	./scripts/gke/build-images.sh
+
+gke-images: gke-build
+
+gke-migrate:
+	./scripts/gke/migrate.sh
+
+gke-deploy:
+	./scripts/gke/release.sh
+
+gke-upgrade: gke-deploy
+
+gke-status:
+	@echo "== gcloud =="; gcloud config get-value project; gcloud container clusters list --filter="name=swiftdrop-gke" --format='table(name,location,status,currentMasterVersion,currentNodeCount)'
+	@echo "== Argo CD =="; kubectl -n argocd get application swiftdrop -o jsonpath='{.status.sync.status}{" "}{.status.health.status}{"\n"}'
+	@echo "== workloads =="; kubectl -n swiftdrop get deploy,sts,jobs,pods,pvc,svc --no-headers | head -40
+	@echo "== nodes =="; kubectl get nodes -o wide
+
+gke-logs:
+	kubectl -n swiftdrop logs -l app.kubernetes.io/part-of=swiftdrop --all-containers --prefix --tail=100
+
+gke-validate:
+	helm dependency build helm/swiftdrop >/dev/null
+	helm lint helm/swiftdrop -f helm/environments/values-gke-dev.yaml
+	helm lint helm/swiftdrop -f helm/environments/values-gke.yaml
+	helm template swiftdrop helm/swiftdrop -n swiftdrop -f helm/environments/values-gke-dev.yaml >/dev/null
+	helm template swiftdrop helm/swiftdrop -n swiftdrop -f helm/environments/values-gke.yaml >/dev/null
+	@if command -v kubeconform >/dev/null 2>&1; then \
+		helm template swiftdrop helm/swiftdrop -n swiftdrop -f helm/environments/values-gke-dev.yaml | kubeconform -strict -skip ExternalSecret,Gateway,HTTPRoute,Rollout,AnalysisTemplate -summary -kubernetes-version 1.35.0; \
+	else echo "kubeconform not installed"; fi
+
+gke-test:
+	./scripts/gke/verify.sh
+
+gke-stability:
+	./scripts/gke/stability.sh
+
+gke-audit:
+	./scripts/gke/audit.sh
+
+gke-cost:
+	@echo "Estimated monthly (us-central1, USD, on-demand, list prices):"
+	@echo "  e2-standard-2 node           48.92"
+	@echo "  50 GB pd-balanced boot disk   ~5.00"
+	@echo "  4 GB PVCs                     ~0.40"
+	@echo "  Artifact Registry (~1 GB)     ~0.10"
+	@echo "  node external IP              ~3.65"
+	@echo "  egress/logging/secret         ~1-2"
+	@echo "  GKE control plane             73.00 (offset by 74.40 credit for one zonal cluster)"
+	@echo "  Approx total                 ~58-60/month"
+	@echo "  Worst case without credit    ~131-133/month"
+	./scripts/gke/audit.sh
+
+gke-cleanup-plan:
+	@echo "This teardown deletes: Argo CD Application, namespace swiftdrop and its PVC/PDs, GKE cluster swiftdrop-gke,"
+	@echo "node boot disk, leftover pvc-* disks, node/ESO service accounts, optional Secret Manager secret/AR repo,"
+	@echo "firewall rules for swiftdrop-vpc, subnet swiftdrop-us-central1 and VPC swiftdrop-vpc."
+	@echo "It keeps: the billing budget, and by default the Secret Manager secret and Artifact Registry images."
+	@echo "Run: CONFIRM_DELETE=swiftdrop-gke [DELETE_SECRET=1] [DELETE_IMAGES=1] make gke-cleanup"
+
+gke-cleanup:
+	./scripts/gke/teardown.sh
+
+gke-teardown-audit:
+	./scripts/gke/teardown-audit.sh

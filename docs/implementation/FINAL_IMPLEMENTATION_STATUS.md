@@ -1,5 +1,7 @@
 # SwiftDrop — Final Implementation Status
 
+> **Kubernetes status note (2026-11-28):** this report predates the local k3d/Helm deployment. See [docs/kubernetes-status.md](../../kubernetes-status.md) and [docs/kubernetes.md](../../kubernetes.md) for the current state.
+
 | Field          | Value                                                                                                  |
 | -------------- | ------------------------------------------------------------------------------------------------------ |
 | Date           | 2026-11-19                                                                                             |

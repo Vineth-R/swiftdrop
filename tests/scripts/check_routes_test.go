@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -79,6 +80,24 @@ func TestCheckRoutesRejectsARedirectThatDropsTheQuery(t *testing.T) {
 	}
 }
 
+// The gateway's /ws location once dropped the public Host, so the realtime
+// service refused every browser while a plain request still looked healthy.
+func TestCheckRoutesRejectsASocketThatLosesItsHost(t *testing.T) {
+	if !routeCheckToolsAvailable(t) {
+		return
+	}
+	server := newRouteCheckServerWith(t, routeStub{validPricing405: true, rewritesSocketHost: true})
+	defer server.Close()
+
+	output, err := runCheckRoutes(t, server.URL)
+	if err == nil {
+		t.Fatalf("check-routes accepted a socket route that rewrites Host:\n%s", output)
+	}
+	if !strings.Contains(output, "FAIL  live socket accepts its own site") {
+		t.Fatalf("check-routes failed without naming the refused socket:\n%s", output)
+	}
+}
+
 func routeCheckToolsAvailable(t *testing.T) bool {
 	t.Helper()
 	for _, tool := range []string{"bash", "curl"} {
@@ -116,6 +135,31 @@ type routeStub struct {
 	// dropsQuery leaves the query string off the Location, as the explicit
 	// no-slash rules did before they ended with $is_args$args.
 	dropsQuery bool
+	// rewritesSocketHost hands the realtime service its internal name as Host,
+	// as the /ws location did before it forwarded the caller's Host.
+	rewritesSocketHost bool
+}
+
+// socket answers /ws the way the realtime service does behind the gateway: a
+// plain request needs an upgrade, and an upgrade is accepted only when the
+// Origin names the same host as the request.
+func (s routeStub) socket(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Upgrade", "websocket")
+	if r.Header.Get("Upgrade") == "" {
+		w.WriteHeader(http.StatusUpgradeRequired)
+		return
+	}
+	host := r.Host
+	if s.rewritesSocketHost {
+		host = "realtime:8085"
+	}
+	origin, err := url.Parse(r.Header.Get("Origin"))
+	if err != nil || origin.Host != host {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	w.Header().Set("Connection", "Upgrade")
+	w.WriteHeader(http.StatusSwitchingProtocols)
 }
 
 func newRouteCheckServer(t *testing.T, validPricing405 bool) *httptest.Server {
@@ -162,9 +206,7 @@ func newRouteCheckServerWith(t *testing.T, stub routeStub) *httptest.Server {
 		case "/api/v1/admin/merchants/probe":
 			writeRouteError(w, http.StatusForbidden, "FORBIDDEN")
 		case "/ws":
-			// A non-WebSocket request is upgraded-required, not missing.
-			w.Header().Set("Upgrade", "websocket")
-			w.WriteHeader(http.StatusUpgradeRequired)
+			stub.socket(w, r)
 		case "/api/v1/ai/chat":
 			// The AI service itself rejects an empty message with 422, which
 			// proves the gateway reached the upstream.

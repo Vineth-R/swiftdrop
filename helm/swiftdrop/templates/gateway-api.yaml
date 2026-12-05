@@ -1,0 +1,113 @@
+{{- if .Values.gatewayAPI.enabled }}
+{{- $gatewayName := printf "%s-public" (include "swiftdrop.fullname" .) }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-allow-gke-gateway" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "network-policy") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "swiftdrop.selectorLabels" (dict "root" . "component" "gateway") | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 130.211.0.0/22
+        - ipBlock:
+            cidr: 35.191.0.0/16
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: argo-rollouts
+      ports:
+        - protocol: TCP
+          port: {{ .Values.services.gateway.port }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ $gatewayName }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "gateway") | nindent 4 }}
+  annotations:
+    networking.gke.io/certmap: {{ .Values.gatewayAPI.certMap | quote }}
+spec:
+  gatewayClassName: gke-l7-global-external-managed
+  addresses:
+    - type: NamedAddress
+      value: {{ .Values.gatewayAPI.staticIPName | quote }}
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: {{ .Values.gatewayAPI.hostname | quote }}
+      allowedRoutes:
+        namespaces:
+          from: Same
+    - name: http
+      protocol: HTTP
+      port: 80
+      hostname: {{ .Values.gatewayAPI.hostname | quote }}
+      allowedRoutes:
+        namespaces:
+          from: Same
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $gatewayName }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "gateway") | nindent 4 }}
+spec:
+  parentRefs:
+    - name: {{ $gatewayName }}
+  hostnames:
+    - {{ .Values.gatewayAPI.hostname | quote }}
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: {{ include "swiftdrop.componentName" (dict "root" . "component" "gateway") }}
+          port: {{ .Values.services.gateway.port }}
+        - name: {{ printf "%s-canary" (include "swiftdrop.componentName" (dict "root" . "component" "gateway")) }}
+          port: {{ .Values.services.gateway.port }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ printf "%s-canary" (include "swiftdrop.componentName" (dict "root" . "component" "gateway")) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "gateway") | nindent 4 }}
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: {{ .Values.services.gateway.port }}
+      targetPort: http
+      protocol: TCP
+      appProtocol: http
+  selector:
+    {{- include "swiftdrop.selectorLabels" (dict "root" . "component" "gateway") | nindent 4 }}
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: {{ printf "%s-gateway-health" (include "swiftdrop.fullname" .) }}
+  labels:
+    {{- include "swiftdrop.labels" (dict "root" . "component" "gateway") | nindent 4 }}
+spec:
+  metrics:
+    - name: canary-health
+      interval: 10s
+      count: 1
+      successCondition: result == "ok"
+      failureLimit: 1
+      provider:
+        web:
+          url: http://{{ printf "%s-canary" (include "swiftdrop.componentName" (dict "root" . "component" "gateway")) }}.{{ .Release.Namespace }}.svc.cluster.local:{{ .Values.services.gateway.port }}/healthz
+          jsonPath: "{$.status}"
+{{- end }}

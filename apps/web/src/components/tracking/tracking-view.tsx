@@ -93,7 +93,12 @@ function historyOf({ status, timeline }: Tracking): TimelineItem[] {
   ];
 }
 
-export function TrackingView() {
+export function TrackingView({
+  trackingNumber,
+}: {
+  /** The dynamic /track/[trackingNumber] segment, when the page has one. */
+  trackingNumber?: string;
+}) {
   return (
     <>
       {/* TODO(design-foundation): needs Breadcrumb (Home > Tracking, board page 21) */}
@@ -103,7 +108,7 @@ export function TrackingView() {
       />
       {/* The search reads the address, which a static page only knows in the browser. */}
       <Suspense>
-        <TrackSearch />
+        <TrackSearch trackingNumber={trackingNumber} />
       </Suspense>
     </>
   );
@@ -173,16 +178,25 @@ const liveCaptions: Record<LiveState, string> = {
 };
 
 /**
- * The number lives in the address (/track?number=SDK7M2Q9XP4), so a link can be
- * shared and the page refreshed. Everything shown comes from getTracking, which
+ * The number lives in the address (/track/SDK7M2Q9XP4), so a link can be
+ * shared and the page refreshed. The older /track?number= form still works for
+ * links already in the wild. Everything shown comes from getTracking, which
  * keeps only cities, statuses and times (rule 11).
  */
-function TrackSearch() {
+function TrackSearch({ trackingNumber = '' }: { trackingNumber?: string }) {
   const router = useRouter();
-  const number = normalizeTrackingNumber(useSearchParams().get('number') ?? '');
+  const pathNumber = normalizeTrackingNumber(trackingNumber);
+  const queryNumber = normalizeTrackingNumber(
+    useSearchParams().get('number') ?? '',
+  );
+  // The path is the canonical form; the query is only a fallback.
+  const number = pathNumber || queryNumber;
   const form = useForm({ trackingNumber: number }, rules);
   const { setValue, setServerErrors } = form;
-  const [view, setView] = useState<View>({ status: 'idle' });
+  // A direct link starts on the skeleton rather than an empty result area.
+  const [view, setView] = useState<View>(() =>
+    isTrackingNumber(number) ? { status: 'loading' } : { status: 'idle' },
+  );
   // The address does not change when the same number is looked up again.
   const [attempt, setAttempt] = useState(0);
   // The last request wins: a quiet reload must not overwrite an answer from a
@@ -313,7 +327,7 @@ function TrackSearch() {
     const next = normalizeTrackingNumber(form.values.trackingNumber);
     setValue('trackingNumber', next);
     if (next === number) setAttempt((count) => count + 1);
-    else router.push(`/track?number=${encodeURIComponent(next)}`);
+    else router.push(`/track/${encodeURIComponent(next)}`);
   }
 
   return (

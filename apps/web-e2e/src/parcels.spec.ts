@@ -625,3 +625,17 @@ test('the receipt download shows loading and a safe error', async ({
     page.getByRole('button', { name: 'Download receipt' }),
   ).toBeVisible();
 });
+
+test('a courier without a phone number is shown by name alone', async ({
+  page,
+}) => {
+  await signInAs(page, 'CUSTOMER', {
+    [`GET /parcels/${id}`]: ok({
+      ...parcel,
+      courier: { fullName: 'Kasun Silva', phone: '' },
+    }),
+    [`GET /parcels/${id}/history`]: ok([]),
+  });
+  await page.goto(`/parcels/${id}`);
+  await expect(page.getByText('Kasun Silva', { exact: true })).toBeVisible();
+});

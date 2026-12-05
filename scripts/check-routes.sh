@@ -89,6 +89,23 @@ check_redirect() {
   fi
 }
 
+# The live-update socket accepts a page when its Origin matches the Host the
+# browser used, so the gateway has to forward that Host unchanged. The made-up
+# host is in no allowed-origins list, so only the Host can let it in.
+check_socket_origin() {
+  local origin="$1" expected="$2" description="$3"
+  local code key
+  # The handshake needs any 16 bytes, base64 encoded.
+  key="$(printf 'swiftdrop-probe!' | base64)"
+  # An accepted upgrade stays open until --max-time, so curl's exit is ignored.
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 --http1.1 \
+    -H 'Host: gateway.swiftdrop.test' -H "Origin: $origin" \
+    -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+    -H 'Sec-WebSocket-Version: 13' -H "Sec-WebSocket-Key: $key" \
+    "$BASE_URL/ws" || true)"
+  if [ "$code" = "$expected" ]; then pass "$description (/ws from $origin -> $code)"; else fail "$description (/ws from $origin -> $code, want $expected)"; fi
+}
+
 check_status "/healthz" "200" "gateway health"
 check_status "/internal/pricing/quote" "404" "internal APIs are blocked"
 check_ai_chat_route "/api/v1/ai/chat" "ai-assistant:chat"
@@ -116,6 +133,8 @@ check_upstream "/api/v1/merchants/probe" "merchant:merchants"
 check_upstream "/api/v1/merchant/orders/probe" "merchant:merchant"
 check_upstream "/api/v1/admin/merchants/probe" "merchant:admin-merchants"
 check_status "/ws" "426" "realtime websocket route"
+check_socket_origin "http://gateway.swiftdrop.test" "101" "live socket accepts its own site"
+check_socket_origin "http://elsewhere.swiftdrop.test" "403" "live socket refuses another site"
 
 check_redirect "/api/v1/couriers" "308" "/api/v1/couriers/" "no-slash redirect is relative"
 check_redirect "/api/v1/couriers?isAvailable=true&page=2" "308" "/api/v1/couriers/?isAvailable=true&page=2" "no-slash redirect keeps the query"
