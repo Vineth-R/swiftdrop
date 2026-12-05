@@ -24,8 +24,8 @@ func TestParcelMigrations(t *testing.T) {
 	); err != nil {
 		t.Fatalf("read migration version: %v", err)
 	}
-	if version != 8 || dirty {
-		t.Fatalf("migration state = %d dirty=%v, want version 8 clean", version, dirty)
+	if version != 9 || dirty {
+		t.Fatalf("migration state = %d dirty=%v, want version 9 clean", version, dirty)
 	}
 	tablesToCheck := []string{
 		"parcels", "parcel_status_history", "parcel_assignments", "delivery_proofs", "outbox_events",
@@ -116,8 +116,8 @@ func TestParcelMigrations(t *testing.T) {
 	); err != nil {
 		t.Fatalf("read reapplied migration version: %v", err)
 	}
-	if version != 8 || dirty {
-		t.Fatalf("reapplied migration state = %d dirty=%v, want version 8 clean", version, dirty)
+	if version != 9 || dirty {
+		t.Fatalf("reapplied migration state = %d dirty=%v, want version 9 clean", version, dirty)
 	}
 }
 
@@ -134,7 +134,7 @@ func TestParcelServiceMigrationCompatibility(t *testing.T) {
 		"identity": 9, "pricing": 5, "parcel": 5, "merchant": 10, "notification": 2,
 	}
 	expectedVersions := map[string]int{
-		"identity": 6, "pricing": 2, "parcel": 8, "merchant": 11, "notification": 3,
+		"identity": 6, "pricing": 2, "parcel": 9, "merchant": 11, "notification": 3,
 	}
 	for service, expected := range expectedTables {
 		t.Run(service, func(t *testing.T) {
@@ -622,5 +622,57 @@ func TestParcelCustomerListIndex(t *testing.T) {
 	}
 	if !strings.Contains(plan.String(), "idx_parcels_customer_created_id") {
 		t.Fatalf("customer list did not use the composite index:\n%s", plan.String())
+	}
+}
+
+// Migration 000009 shortens the six demo numbers that public tracking refused,
+// and nothing else; rolling it back restores them.
+func TestParcelDemoTrackingNumberMigration(t *testing.T) {
+	database := parceltest.New(t)
+	ctx := context.Background()
+	database.Migrate(t, "down")
+
+	insert := func(number string) {
+		t.Helper()
+		if _, err := database.Pool.Exec(ctx, `
+			INSERT INTO parcel.parcels (
+				tracking_number, customer_user_id, sender_name, sender_phone,
+				pickup_address, pickup_city, pickup_zone_id,
+				recipient_name, recipient_phone, dropoff_address, dropoff_city, dropoff_zone_id,
+				weight_kg, size_category, price_amount, price_breakdown, created_by_user_id)
+			VALUES ($1, $2, 'Demo Customer', '+94770000001', '1 Demo Street', 'Colombo', $2,
+				'Demo Recipient', '+94770000002', '2 Demo Avenue', 'Kandy', $2,
+				1, 'SMALL', 450.00,
+				'{"base_fee":300.00,"weight_charge":100.00,"size_surcharge":50.00}'::jsonb, $2)`,
+			number, parceltest.UUID(t)); err != nil {
+			t.Fatalf("insert %s: %v", number, err)
+		}
+	}
+	numbers := func() string {
+		t.Helper()
+		var all string
+		if err := database.Pool.QueryRow(ctx,
+			`SELECT string_agg(tracking_number, ',' ORDER BY tracking_number COLLATE "C") FROM parcel.parcels`,
+		).Scan(&all); err != nil {
+			t.Fatalf("read numbers: %v", err)
+		}
+		return all
+	}
+	// Two legacy demo rows, one whose new number is already taken, an ordinary
+	// parcel, and a number outside the six the old seed made.
+	for _, number := range []string{"SDKDEMO0000001", "SDKDEMO0000006", "SDKDEMO0000002", "SDKDEMO0002", "SDK7M2Q9XP4", "SDKDEMO0000007"} {
+		insert(number)
+	}
+
+	database.Migrate(t, "up")
+	want := "SDK7M2Q9XP4,SDKDEMO0000002,SDKDEMO0000007,SDKDEMO0001,SDKDEMO0002,SDKDEMO0006"
+	if got := numbers(); got != want {
+		t.Fatalf("after up: %s, want %s", got, want)
+	}
+
+	database.Migrate(t, "down")
+	want = "SDK7M2Q9XP4,SDKDEMO0000001,SDKDEMO0000002,SDKDEMO0000006,SDKDEMO0000007,SDKDEMO0002"
+	if got := numbers(); got != want {
+		t.Fatalf("after down: %s, want %s", got, want)
 	}
 }

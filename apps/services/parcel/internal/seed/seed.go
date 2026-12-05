@@ -75,7 +75,7 @@ func Run(ctx context.Context, db DB, config Config) (Result, error) {
 	result := Result{Statuses: make([]string, 0, len(demoParcels))}
 	base := time.Now().UTC().Add(-24 * time.Hour)
 	for index, spec := range demoParcels {
-		tracking := fmt.Sprintf("%s%07d", config.TrackingPrefix, index+1)
+		tracking := trackingNumber(config.TrackingPrefix, index+1)
 		createdAt := base.Add(time.Duration(index) * time.Minute)
 		courierID := ""
 		if spec.status != "CREATED" {

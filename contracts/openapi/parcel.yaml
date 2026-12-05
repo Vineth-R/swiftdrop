@@ -2355,6 +2355,7 @@ components:
           trackingNumber,
           status,
           pickupAddress,
+          pickupCity,
           dropoffAddress,
           dropoffCity,
           recipientName,
@@ -2377,6 +2378,7 @@ components:
               FAILED,
             ]
         pickupAddress: { type: string }
+        pickupCity: { type: string }
         dropoffAddress: { type: string }
         dropoffCity: { type: string }
         recipientName: { type: string }

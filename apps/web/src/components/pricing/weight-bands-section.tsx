@@ -151,7 +151,10 @@ export function WeightBandsSection() {
           <DataTable
             caption="Weight bands"
             columns={columns}
-            rows={list.rows ?? []}
+            // The API pages oldest first; people read bands from light to heavy.
+            rows={[...(list.rows ?? [])].sort(
+              (a, b) => a.minWeightKg - b.minWeightKg,
+            )}
             getRowId={(band) => band.id}
             isLoading={list.isLoading}
             empty={

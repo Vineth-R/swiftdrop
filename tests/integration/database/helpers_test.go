@@ -29,9 +29,11 @@ var parcelUpMigrations = []string{
 	"migrations/parcel/000006_customer_parcel_list_index.up.sql",
 	"migrations/parcel/000007_outbox_claim.up.sql",
 	"migrations/parcel/000008_proof_kind.up.sql",
+	"migrations/parcel/000009_demo_tracking_numbers.up.sql",
 }
 
 var parcelDownMigrations = []string{
+	"migrations/parcel/000009_demo_tracking_numbers.down.sql",
 	"migrations/parcel/000008_proof_kind.down.sql",
 	"migrations/parcel/000007_outbox_claim.down.sql",
 	"migrations/parcel/000006_customer_parcel_list_index.down.sql",

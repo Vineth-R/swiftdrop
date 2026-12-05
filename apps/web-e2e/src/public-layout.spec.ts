@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-import { mockApi, ok } from './support/mock-api';
+import { mockApi, ok, signedOut } from './support/mock-api';
 import { signInAs } from './support/sign-in';
 import { computed } from './support/style';
 
@@ -136,3 +136,16 @@ test.describe('PublicLayout at /track', () => {
     );
   });
 });
+
+for (const path of ['/', '/login']) {
+  test(`a visitor can reach tracking from ${path}`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await mockApi(page, signedOut);
+    await page.goto(path);
+    await page.getByRole('link', { name: 'Track a parcel' }).click();
+    await expect(page).toHaveURL(/\/track$/);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Track a parcel' }),
+    ).toBeVisible();
+  });
+}
