@@ -9,17 +9,14 @@ metadata:
     - resources-finalizer.argocd.argoproj.io
 spec:
   project: default
-  sources:
-    - repoURL: https://github.com/Vineth-R/swiftdrop.git
-      targetRevision: main
-      path: helm/swiftdrop
-      helm:
-        releaseName: swiftdrop
-        valueFiles:
-          - $values/helm/environments/values-gke-dev.yaml
-    - repoURL: https://github.com/Vineth-R/swiftdrop.git
-      targetRevision: gitops
-      ref: values
+  source:
+    repoURL: https://github.com/Vineth-R/swiftdrop.git
+    targetRevision: gitops
+    path: helm/swiftdrop
+    helm:
+      releaseName: swiftdrop
+      valueFiles:
+        - ../../helm/environments/values-gke-dev.yaml
   destination:
     server: https://kubernetes.default.svc
     namespace: swiftdrop

@@ -75,8 +75,9 @@ jobs:
           set -euo pipefail
           git config user.name "swiftdrop-ci"
           git config user.email "swiftdrop-ci@users.noreply.github.com"
-          git fetch origin gitops
-          git checkout -B gitops origin/gitops
+          git fetch origin main gitops
+          # GitOps branch mirrors main and carries only the promoted image tag.
+          git checkout -B gitops origin/main
           python3 - "$IMAGE_TAG" <<'PY'
           import re,sys
           path='helm/environments/values-gke-dev.yaml'
@@ -87,4 +88,4 @@ jobs:
           PY
           git add helm/environments/values-gke-dev.yaml
           git commit -m "release(gke): deploy ${IMAGE_TAG}"
-          git push origin gitops
+          git push --force origin gitops
