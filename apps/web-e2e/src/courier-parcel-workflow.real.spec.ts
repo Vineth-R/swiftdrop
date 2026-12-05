@@ -83,7 +83,7 @@ test.describe('courier parcel workflow on the real stack', () => {
     });
     const trackingPage = await publicContext.newPage();
     try {
-      await trackingPage.goto(`/track?number=${parcel.trackingNumber}`);
+      await trackingPage.goto(`/track/${parcel.trackingNumber}`);
       await expect(
         trackingPage.getByText('Live. Changes appear here as they happen.', {
           exact: true,

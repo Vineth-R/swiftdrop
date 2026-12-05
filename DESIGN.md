@@ -131,7 +131,7 @@ A parcel status is only ever one of six: the API names are `CREATED`, `PICKED_UP
 apps/web/src/
   app/
     (auth)/         public auth pages: login, register, reset password, signed-out
-    (public)/       pages anyone can open (public tracking): PublicLayout, no login
+    (public)/       pages anyone can open (public tracking, including track/[trackingNumber]): PublicLayout, no login
     (app)/          EVERY signed-in screen goes here
       layout.tsx    session check and the role's shell. Do not edit.
       dashboard/    profile/    admin/users/    (examples)
@@ -183,7 +183,7 @@ There are exactly four layout templates. Do not invent a fifth.
 
 **What the `(app)` group does for you.** `app/(app)/layout.tsx` checks the login cookie (a splash, then a redirect to `/login` that returns afterwards), picks the shell for the signed-in role, and shows the 403 and 404 pages inside it. A sidebar entry whose page is not built shows the 404. When the 15-minute access token expires, `api()` renews it and retries. If the session cannot be renewed while the person is on a page, the page stays and the "Your session ended" dialog opens over it; its one button, Log in, goes to `/login` and back to the same address, query string included.
 
-**A public page** goes in `app/(public)/<route>/page.tsx`. The group gives it `PublicLayout` (logo, theme switch, Log in, one reading column) and no login check, so a signed-out visitor and a signed-in one both see it. Everything on it is public: show status, cities and times, never names, phone numbers, addresses or fees (rule 11). `/track` is the worked example (API 4.6): `PageHeader`, then a form, `WaybillStub isPublic` and `Timeline`.
+**A public page** goes in `app/(public)/<route>/page.tsx`, with dynamic segments as `[param]` directories. The group gives it `PublicLayout` (logo, theme switch, Log in, one reading column) and no login check, so a signed-out visitor and a signed-in one both see it. Everything on it is public: show status, cities and times, never names, phone numbers, addresses or fees (rule 11). `/track` is the worked example (API 4.6): `PageHeader`, then a form, `WaybillStub isPublic` and `Timeline`. Its shareable form is `/track/[trackingNumber]` (`/track/SDK7M2Q9XP4`), which reads the number from the path and survives a refresh; `/track?number=` remains a fallback for older links.
 
 **A new screen** is two files:
 

@@ -49,7 +49,7 @@ test('rapid courier transitions leave tracking on the final status', async ({
   const courierID = await apiUserId(request, courierToken);
   await assign(request, dispatcherToken, parcel.id, courierID);
 
-  await page.goto(`/track?number=${parcel.trackingNumber}`);
+  await page.goto(`/track/${parcel.trackingNumber}`);
   await expect(page.getByText('CREATED', { exact: true })).toBeVisible({
     timeout: REAL_TIMEOUT,
   });

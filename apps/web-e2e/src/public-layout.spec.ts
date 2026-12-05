@@ -1,10 +1,24 @@
 import { test, expect } from '@playwright/test';
 
-import { mockApi } from './support/mock-api';
+import { mockApi, ok } from './support/mock-api';
 import { signInAs } from './support/sign-in';
 import { computed } from './support/style';
 
 test.use({ colorScheme: 'light' });
+
+const NUMBER = 'SDK7M2Q9XP4';
+
+const tracking = {
+  trackingNumber: NUMBER,
+  status: 'IN_TRANSIT',
+  pickupCity: 'Colombo',
+  dropoffCity: 'Kandy',
+  lastUpdatedAt: '2026-10-31T01:10:00Z',
+  timeline: [
+    { status: 'CREATED', at: '2026-10-30T03:44:00Z' },
+    { status: 'IN_TRANSIT', at: '2026-10-31T01:10:00Z' },
+  ],
+};
 
 test.describe('PublicLayout at /track', () => {
   test('it opens with no session and makes no API call', async ({ page }) => {
@@ -44,6 +58,22 @@ test.describe('PublicLayout at /track', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Track a parcel' }),
     ).toBeVisible();
+  });
+
+  test('a signed-in visitor opening a tracking link gets the public page, not the shell', async ({
+    page,
+  }) => {
+    await signInAs(page, 'CUSTOMER', {
+      [`GET /tracking/${NUMBER}`]: ok(tracking),
+    });
+    await page.goto(`/track/${NUMBER}`);
+
+    await expect(page).toHaveURL(new RegExp(`/track/${NUMBER}$`));
+    await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible();
+    await expect(
+      page.getByRole('navigation', { name: /main|primary/i }),
+    ).toHaveCount(0);
+    await expect(page.getByText('IN TRANSIT', { exact: true })).toBeVisible();
   });
 
   test('the skip link is the first tab stop and lands on the content', async ({

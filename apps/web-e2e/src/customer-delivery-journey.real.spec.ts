@@ -55,7 +55,7 @@ test('customer, dispatcher and courier complete one delivery through the real UI
 
     const parcel = await createThroughWizard(customerPage, customer);
     await assignThroughUI(dispatcherPage, dispatcher, parcel, courierID);
-    await customerPage.goto(`/track?number=${parcel.trackingNumber}`);
+    await customerPage.goto(`/track/${parcel.trackingNumber}`);
     await expect(
       customerPage.getByText('CREATED', { exact: true }),
     ).toBeVisible({ timeout: REAL_TIMEOUT });
@@ -65,7 +65,7 @@ test('customer, dispatcher and courier complete one delivery through the real UI
     // Re-open the public tracking page after the terminal update. The dedicated
     // courier workflow test covers the live single-transition path; this journey
     // verifies the authoritative final projection for the whole workflow.
-    await customerPage.goto(`/track?number=${parcel.trackingNumber}`);
+    await customerPage.goto(`/track/${parcel.trackingNumber}`);
     await expect(
       customerPage.getByText('DELIVERED', { exact: true }),
     ).toBeVisible({ timeout: REAL_TIMEOUT });

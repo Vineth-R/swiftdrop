@@ -144,14 +144,14 @@ not presented as implemented.
 No screenshots are committed to the repository, so none are shown here rather than
 presenting stale or unverified images. The implemented screens are:
 
-| Area       | Routes                                                                                                                                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public     | `/`, `/login`, `/register`, `/register/customer`, `/register/merchant`, `/verify-email`, `/forgot-password`, `/reset-password`, `/signed-out`, `/track`, `/merchant/pending`, `/design`                       |
-| Customer   | `/dashboard`, `/new`, `/parcels`, `/parcels/{id}`, `/profile`, `/profile/security`                                                                                                                            |
-| Merchant   | `/dashboard`, `/merchant/orders`, `/merchant/orders/{orderId}`, `/merchant/integration`, `/merchant/profile`, `/api-keys`, `/webhook`, `/profile`                                                             |
-| Courier    | `/dashboard` (Today), `/history`, `/workload`, `/deliveries/{parcelId}`                                                                                                                                       |
-| Dispatcher | `/dashboard`, `/parcels`, `/unassigned`, `/reports`, `/profile`                                                                                                                                               |
-| Admin      | `/dashboard`, `/admin/users`, `/admin/users/new`, `/admin/users/{userId}/edit`, `/admin/merchants`, `/admin/notification-logs`, `/admin/audit-logs`, `/admin/pricing`, `/admin/zones`, `/reports`, `/profile` |
+| Area       | Routes                                                                                                                                                                                                             |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Public     | `/`, `/login`, `/register`, `/register/customer`, `/register/merchant`, `/verify-email`, `/forgot-password`, `/reset-password`, `/signed-out`, `/track`, `/track/[trackingNumber]`, `/merchant/pending`, `/design` |
+| Customer   | `/dashboard`, `/new`, `/parcels`, `/parcels/{id}`, `/profile`, `/profile/security`                                                                                                                                 |
+| Merchant   | `/dashboard`, `/merchant/orders`, `/merchant/orders/{orderId}`, `/merchant/integration`, `/merchant/profile`, `/api-keys`, `/webhook`, `/profile`                                                                  |
+| Courier    | `/dashboard` (Today), `/history`, `/workload`, `/deliveries/{parcelId}`                                                                                                                                            |
+| Dispatcher | `/dashboard`, `/parcels`, `/unassigned`, `/reports`, `/profile`                                                                                                                                                    |
+| Admin      | `/dashboard`, `/admin/users`, `/admin/users/new`, `/admin/users/{userId}/edit`, `/admin/merchants`, `/admin/notification-logs`, `/admin/audit-logs`, `/admin/pricing`, `/admin/zones`, `/reports`, `/profile`      |
 
 `/design` is the running style guide: it shows every design token and component in
 light and dark mode. To capture screenshots for a report, start the stack
