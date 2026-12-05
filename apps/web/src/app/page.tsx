@@ -9,10 +9,16 @@ export default function Index() {
         <ThemeSwitch variant="compact" />
       </div>
       <Logo size="lg" />
-      <div className="flex gap-3">
-        <ButtonLink href="/login">Log in</ButtonLink>
-        <ButtonLink href="/register" variant="secondary">
-          Create an account
+      <div className="flex flex-col items-center gap-4">
+        <div className="flex gap-3">
+          <ButtonLink href="/login">Log in</ButtonLink>
+          <ButtonLink href="/register" variant="secondary">
+            Create an account
+          </ButtonLink>
+        </div>
+        {/* Tracking needs no account, so a recipient can start from here. */}
+        <ButtonLink href="/track" variant="link">
+          Track a parcel
         </ButtonLink>
       </div>
     </main>
